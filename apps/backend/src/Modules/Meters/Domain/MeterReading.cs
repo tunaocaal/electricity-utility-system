@@ -48,6 +48,15 @@ public sealed class MeterReading
     // sonucu iki kez işlenmesin diye idempotency anahtarı olarak da kullanılır.
     public Guid? WorkOrderId { get; private set; }
 
+    // Saha cihazının okumaya verdiği Id (çevrimdışı kuyruk, SAH-REQ-05): aynı okuma iki kez gönderilirse tek kayıt.
+    public Guid? ClientId { get; private set; }
+
+    public void SetClientId(Guid clientId)
+    {
+        if (ClientId is not null) throw new InvalidOperationException("Client id is already set.");
+        ClientId = clientId;
+    }
+
     // Faturaya aktarıldıysa hangi fatura (Billing modülü; FK yok).
     public Guid? BilledInvoiceId { get; private set; }
 

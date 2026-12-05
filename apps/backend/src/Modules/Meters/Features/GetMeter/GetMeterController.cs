@@ -13,6 +13,7 @@ public class GetMeterController(MetersDbContext db) : ControllerBase
 {
     // {id:guid}: Guid değilse bu metot çalışmaz (404).
     [HttpGet("{id:guid}")]
+    [ProducesResponseType<MeterResponse>(200)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var meter = await db.Meters.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);

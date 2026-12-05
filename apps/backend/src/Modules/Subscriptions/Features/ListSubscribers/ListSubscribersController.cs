@@ -18,6 +18,7 @@ public class ListSubscribersController(SubscriptionsDbContext db) : ControllerBa
     public const int MaxPageSize = 100;
 
     [HttpGet]
+    [ProducesResponseType<SubscriberPage>(200)]
     public async Task<IActionResult> List(
         [FromQuery, MaxLength(100)] string? search,
         [FromQuery] SubscriberType? type,

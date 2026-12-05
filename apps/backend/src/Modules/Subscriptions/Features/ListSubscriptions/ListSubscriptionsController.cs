@@ -17,6 +17,7 @@ public class ListSubscriptionsController(SubscriptionsDbContext db) : Controller
     public const int MaxPageSize = 100;
 
     [HttpGet]
+    [ProducesResponseType<SubscriptionPage>(200)]
     public async Task<IActionResult> List(
         [FromQuery] Guid? subscriberId,
         [FromQuery] Guid? consumptionPointId,

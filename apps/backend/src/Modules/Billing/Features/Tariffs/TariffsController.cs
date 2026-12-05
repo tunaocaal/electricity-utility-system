@@ -34,6 +34,7 @@ public sealed record TariffResponse(
 public class TariffsController(BillingDbContext db, TimeProvider clock) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<IEnumerable<TariffResponse>>(200)]
     public async Task<IActionResult> List([FromQuery] ConsumerGroup? consumerGroup, CancellationToken ct)
     {
         var query = db.TariffRates.AsNoTracking();

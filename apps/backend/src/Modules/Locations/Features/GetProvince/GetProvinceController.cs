@@ -11,6 +11,7 @@ public class GetProvinceController(LocationsDbContext db) : ControllerBase
 {
     // {id:int} -> adresteki değer sayı değilse (/provinces/abc) bu metot hiç çalışmaz, 404 döner.
     [HttpGet("{id:int}")]
+    [ProducesResponseType<ProvinceResponse>(200)]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
         var province = await db.Provinces

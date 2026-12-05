@@ -13,6 +13,7 @@ namespace Kcetas.Auth.Features.Me;
 public class MeController(AuthDbContext db) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<UserResponse>(200)]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         // Buraya gelindiyse token geçerli: imzası doğru, süresi dolmamış.

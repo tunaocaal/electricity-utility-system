@@ -1,4 +1,5 @@
 using Kcetas.Meters.Contracts;
+using Kcetas.Meters.Features.Readings;
 using Kcetas.Meters.Infrastructure.Persistence;
 using Kcetas.Meters.Integration;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,7 @@ public static class MetersModule
         mvc.Services.AddScoped<IMeterInstallations, MeterInstallations>();
         mvc.Services.AddScoped<IMeterReadings, MeterReadings>();
         mvc.Services.AddScoped<IMeterOperations, MeterOperations>();
+        mvc.Services.AddScoped<ReadingRecorder>();
 
         return mvc;
     }

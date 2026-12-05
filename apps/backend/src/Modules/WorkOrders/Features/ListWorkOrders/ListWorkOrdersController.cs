@@ -19,6 +19,7 @@ public class ListWorkOrdersController(WorkOrdersDbContext db) : ControllerBase
     public const int MaxPageSize = 100;
 
     [HttpGet]
+    [ProducesResponseType<WorkOrderPage>(200)]
     public async Task<IActionResult> List(
         [FromQuery] WorkOrderStatus? status,
         [FromQuery] WorkOrderType? type,
@@ -58,6 +59,7 @@ public class ListWorkOrdersController(WorkOrdersDbContext db) : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [ProducesResponseType<WorkOrderResponse>(200)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var workOrder = await db.WorkOrders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);

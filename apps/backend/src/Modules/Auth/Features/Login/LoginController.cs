@@ -26,6 +26,7 @@ public class LoginController(
         new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
 
     [HttpPost]
+    [ProducesResponseType<TokenResponse>(200)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
         // Boş/hatalı alanları buraya gelmeden [ApiController] reddetti (bkz. Request attribute'ları).

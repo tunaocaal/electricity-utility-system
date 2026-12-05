@@ -14,6 +14,7 @@ namespace Kcetas.Subscriptions.Features.CreateSubscriber;
 public class CreateSubscriberController(SubscriptionsDbContext db, DataMode dataMode, TimeProvider clock) : ControllerBase
 {
     [HttpPost]
+    [ProducesResponseType<SubscriberResponse>(201)]
     public async Task<IActionResult> Create(CreateSubscriberRequest request, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId)

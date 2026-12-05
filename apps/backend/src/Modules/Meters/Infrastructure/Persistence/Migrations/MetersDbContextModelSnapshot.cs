@@ -116,6 +116,10 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("billed_invoice_id");
 
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_id");
+
                     b.Property<decimal?>("Consumption")
                         .HasPrecision(16, 3)
                         .HasColumnType("numeric(16,3)")
@@ -204,6 +208,10 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BilledInvoiceId")
                         .HasFilter("billed_invoice_id IS NOT NULL");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasFilter("client_id IS NOT NULL");
 
                     b.HasIndex("MeterId")
                         .IsUnique()

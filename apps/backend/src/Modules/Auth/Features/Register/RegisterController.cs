@@ -22,6 +22,7 @@ public class RegisterController(
     TimeProvider clock) : ControllerBase
 {
     [HttpPost]
+    [ProducesResponseType<UserResponse>(201)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
         // Boş/hatalı alanları buraya gelmeden [ApiController] reddetti (bkz. Request attribute'ları).

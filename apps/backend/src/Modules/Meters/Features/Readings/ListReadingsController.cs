@@ -17,6 +17,7 @@ public class ListReadingsController(MetersDbContext db) : ControllerBase
     public const int MaxPageSize = 100;
 
     [HttpGet]
+    [ProducesResponseType<MeterReadingPage>(200)]
     public async Task<IActionResult> List(
         Guid id,
         [FromQuery] ReadingStatus? status,

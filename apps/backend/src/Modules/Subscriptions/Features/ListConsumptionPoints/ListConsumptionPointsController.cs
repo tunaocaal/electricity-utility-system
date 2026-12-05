@@ -17,6 +17,7 @@ public class ListConsumptionPointsController(SubscriptionsDbContext db) : Contro
     public const int MaxPageSize = 100;
 
     [HttpGet]
+    [ProducesResponseType<ConsumptionPointPage>(200)]
     public async Task<IActionResult> List(
         [FromQuery] int? districtId,
         [FromQuery] ConsumerGroup? consumerGroup,

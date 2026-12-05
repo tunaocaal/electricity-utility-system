@@ -12,6 +12,7 @@ namespace Kcetas.Subscriptions.Features.GetSubscription;
 public class GetSubscriptionController(SubscriptionsDbContext db) : ControllerBase
 {
     [HttpGet("{id:guid}")]
+    [ProducesResponseType<SubscriptionResponse>(200)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var subscription = await db.SubscriptionResponses().FirstOrDefaultAsync(x => x.Id == id, ct);

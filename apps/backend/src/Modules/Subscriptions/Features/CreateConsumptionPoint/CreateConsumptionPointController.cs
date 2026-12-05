@@ -44,6 +44,7 @@ public class CreateConsumptionPointController(
     TimeProvider clock) : ControllerBase
 {
     [HttpPost]
+    [ProducesResponseType<ConsumptionPointResponse>(201)]
     public async Task<IActionResult> Create(CreateConsumptionPointRequest request, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId)

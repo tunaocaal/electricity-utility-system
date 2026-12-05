@@ -47,6 +47,7 @@ public class CreateWorkOrderController(
     TimeProvider clock) : ControllerBase
 {
     [HttpPost]
+    [ProducesResponseType<WorkOrderResponse>(201)]
     public async Task<IActionResult> Create(CreateWorkOrderRequest request, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId)

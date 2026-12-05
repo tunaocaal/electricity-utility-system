@@ -11,6 +11,7 @@ namespace Kcetas.Locations.Features.ListDistricts;
 public class ListDistrictsController(LocationsDbContext db) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<IReadOnlyList<DistrictResponse>>(200)]
     public async Task<IActionResult> List(int provinceId, CancellationToken ct)
     {
         var provinceExists = await db.Provinces.AnyAsync(x => x.Id == provinceId, ct);

@@ -24,6 +24,7 @@ public sealed record CreateMeterRequest(
 public class CreateMeterController(MetersDbContext db, TimeProvider clock) : ControllerBase
 {
     [HttpPost]
+    [ProducesResponseType<MeterResponse>(201)]
     public async Task<IActionResult> Create(CreateMeterRequest request, CancellationToken ct)
     {
         // Modüller arası ilk bağlantı: kullanıcı Id'sini Auth.Contracts'tan okuyoruz.

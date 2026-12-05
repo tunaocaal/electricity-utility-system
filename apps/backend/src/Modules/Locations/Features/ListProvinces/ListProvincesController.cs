@@ -10,6 +10,7 @@ namespace Kcetas.Locations.Features.ListProvinces;
 public class ListProvincesController(LocationsDbContext db) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<IReadOnlyList<ProvinceResponse>>(200)]
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var provinces = await db.Provinces

@@ -15,6 +15,7 @@ public sealed record CreateInvoiceRequest([Required] Guid? SubscriptionId);
 public class CreateInvoiceController(InvoiceFactory factory) : ControllerBase
 {
     [HttpPost]
+    [ProducesResponseType<InvoiceResponse>(201)]
     public async Task<IActionResult> Create(CreateInvoiceRequest request, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId)

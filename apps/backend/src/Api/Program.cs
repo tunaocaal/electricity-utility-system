@@ -33,6 +33,19 @@ builder.Services
     .AddNotificationsModule(connectionString)
     .AddAuditModule(connectionString);
 
+// CORS: frontend (tarayıcı) başka bir adresten çağırabilsin. İzin verilen adresler CORS_ORIGINS'te
+// (virgülle). Geliştirmede varsayılan Next.js (3000) ve Vite (5173). Üretimde boşsa CORS kapalı.
+var corsOrigins = (builder.Configuration["CORS_ORIGINS"]
+                   ?? (builder.Environment.IsDevelopment() ? "http://localhost:3000,http://localhost:5173" : ""))
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+builder.Services.AddCors(options => options.AddPolicy("Frontend", policy => policy
+    .WithOrigins(corsOrigins)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    // Tarayıcı JavaScript'i bu başlıkları ancak böyle okuyabilir.
+    .WithExposedHeaders("X-Data-Mode", "X-Data-Warning", "Retry-After", "Location")));
+
 builder.Services.AddOpenApi(options =>
 {
     // Dokümana "Bearer token" giriş yöntemini ekle: Scalar'da token yapıştırma alanı çıkar
@@ -50,6 +63,32 @@ builder.Services.AddOpenApi(options =>
         };
 
         document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] }];
+
+        document.Info = new OpenApiInfo
+        {
+            Title = "Kcetas Abone Yönetim API",
+            Version = "v1",
+            Description = "Abone, tüketim noktası, sözleşme, sayaç, endeks, iş emri, fatura, tahsilat ve entegrasyon. " +
+                          "Tarifeler simülasyon, dış sistemler mock. Hatalar RFC 9457 ProblemDetails biçiminde döner."
+        };
+
+        return Task.CompletedTask;
+    });
+
+    // Her uca ortak hata cevaplarını ekle (belgeleyen yoksa): istemci üretecekler hepsini tanısın.
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        operation.Responses ??= new OpenApiResponses();
+
+        void Add(string code, string description)
+        {
+            if (!operation.Responses.ContainsKey(code)) operation.Responses[code] = new OpenApiResponse { Description = description };
+        }
+
+        Add("400", "Validation error (ProblemDetails with field errors).");
+        Add("401", "Missing or invalid access token.");
+        Add("403", "Not allowed for your role.");
+        Add("429", "Too many requests (auth endpoints).");
 
         return Task.CompletedTask;
     });
@@ -76,6 +115,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors("Frontend");
 
 // [EnableRateLimiting] olan uçlarda istek sınırı (aşan istek controller'a hiç ulaşmaz).
 app.UseRateLimiter();

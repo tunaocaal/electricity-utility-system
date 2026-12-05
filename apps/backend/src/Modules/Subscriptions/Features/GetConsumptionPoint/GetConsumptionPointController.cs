@@ -12,6 +12,7 @@ namespace Kcetas.Subscriptions.Features.GetConsumptionPoint;
 public class GetConsumptionPointController(SubscriptionsDbContext db) : ControllerBase
 {
     [HttpGet("{id:guid}")]
+    [ProducesResponseType<ConsumptionPointResponse>(200)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var point = await db.ConsumptionPoints.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);

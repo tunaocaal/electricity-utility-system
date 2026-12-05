@@ -16,6 +16,7 @@ public class ListMetersController(MetersDbContext db) : ControllerBase
     public const int MaxPageSize = 100;
 
     [HttpGet]
+    [ProducesResponseType<MeterPage>(200)]
     public async Task<IActionResult> List(
         [FromQuery] MeterStatus? status,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,

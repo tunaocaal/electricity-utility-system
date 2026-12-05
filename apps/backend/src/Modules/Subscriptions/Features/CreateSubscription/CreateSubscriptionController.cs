@@ -24,6 +24,7 @@ public sealed record CreateSubscriptionRequest(
 public class CreateSubscriptionController(SubscriptionsDbContext db, TimeProvider clock) : ControllerBase
 {
     [HttpPost]
+    [ProducesResponseType<SubscriptionResponse>(201)]
     public async Task<IActionResult> Create(CreateSubscriptionRequest request, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId)

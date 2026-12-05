@@ -23,6 +23,7 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
     public const int MaxPageSize = 100;
 
     [HttpGet]
+    [ProducesResponseType<InvoicePage>(200)]
     public async Task<IActionResult> List(
         [FromQuery] Guid? subscriptionId,
         [FromQuery] InvoiceStatus? status,
@@ -51,6 +52,7 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
     }
 
     [HttpGet("{id:guid}")]
+    [ProducesResponseType<InvoiceResponse>(200)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var invoice = await Load(id, tracking: false, ct);
