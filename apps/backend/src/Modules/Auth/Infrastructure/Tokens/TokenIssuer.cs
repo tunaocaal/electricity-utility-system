@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using Kcetas.Auth.Contracts;
 using Kcetas.Auth.Domain;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -51,7 +52,7 @@ public sealed class TokenIssuer
             Subject = new ClaimsIdentity(
             [
                 // "sub" = kullanıcının kimliği: token'ı getiren her istekte buradan okuyacağız.
-                new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
+                new Claim(AuthClaims.UserId, userId.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, email),
                 // [Authorize(Roles = ...)] bu claim'e bakar.
                 new Claim(RoleClaim, role.ToString())

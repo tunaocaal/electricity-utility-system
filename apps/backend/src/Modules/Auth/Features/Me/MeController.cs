@@ -1,9 +1,8 @@
-using System.Security.Claims;
+using Kcetas.Auth.Contracts;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Kcetas.Auth.Features.Me;
 
@@ -17,8 +16,8 @@ public class MeController(AuthDbContext db) : ControllerBase
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         // Buraya gelindiyse token geçerli: imzası doğru, süresi dolmamış.
-        // User = token'dan okunan kişi; "sub" claim'i TokenIssuer'ın yazdığı kullanıcı Id'si.
-        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        // User = token'dan okunan kişi; GetUserId "sub" claim'ini okur (bkz. Contracts/AuthClaims).
+        if (User.GetUserId() is not { } userId)
         {
             return Unauthorized();
         }
