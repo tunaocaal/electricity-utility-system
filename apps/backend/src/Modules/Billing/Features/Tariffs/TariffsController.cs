@@ -26,7 +26,7 @@ public sealed record TariffResponse(
 }
 
 //   GET  /tariffs?consumerGroup=Residential   -> fiyat geçmişi (yeniden eskiye)
-//   POST /tariffs                              -> yeni fiyat, bir tarihten itibaren (Admin)
+//   POST /tariffs                              -> yeni fiyat, bir tarihten itibaren (Admin, faturalama uzmanı)
 // Mevcut fiyat değiştirilmez: geçmiş faturalar kendi tarifelerine bağlı kalır.
 [ApiController]
 [Route("tariffs")]
@@ -46,7 +46,7 @@ public class TariffsController(BillingDbContext db, TimeProvider clock) : Contro
     }
 
     [HttpPost]
-    [Authorize(Roles = AuthRoles.Admin)]
+    [Authorize(Policy = AuthPolicies.ManageTariffs)]
     public async Task<IActionResult> Create(CreateTariffRequest request, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId) return Unauthorized();

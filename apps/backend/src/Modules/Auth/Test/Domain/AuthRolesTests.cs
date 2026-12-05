@@ -7,9 +7,21 @@ namespace Kcetas.Auth.Tests.Domain;
 public class AuthRolesTests
 {
     [Fact]
-    public void Role_names_match_the_enum()
+    public void Every_enum_role_has_a_matching_name_in_contracts()
     {
-        Assert.Equal(nameof(UserRole.Admin), AuthRoles.Admin);
-        Assert.Equal(nameof(UserRole.Staff), AuthRoles.Staff);
+        var names = typeof(AuthRoles).GetFields()
+            .Where(f => f.IsLiteral)
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .ToHashSet();
+
+        Assert.Equal(Enum.GetNames<UserRole>().ToHashSet(), names);
+    }
+
+    [Fact]
+    public void Meter_readers_and_auditors_cannot_see_personal_data()
+    {
+        Assert.DoesNotContain(AuthRoles.MeterReader, AuthRoles.PersonalDataViewers);
+        Assert.DoesNotContain(AuthRoles.Auditor, AuthRoles.PersonalDataViewers);
+        Assert.Contains(AuthRoles.CustomerRepresentative, AuthRoles.PersonalDataViewers);
     }
 }

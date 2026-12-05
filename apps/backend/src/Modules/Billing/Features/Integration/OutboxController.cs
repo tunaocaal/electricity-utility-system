@@ -24,14 +24,14 @@ public sealed record OutboxMessageResponse(
 
 public sealed record MockScenarioRequest([Required] MockScenario? Scenario);
 
-// Entegrasyon izleme (gereksinim 2.1 "Entegrasyon/BT yöneticisi"; şimdilik Admin):
+// Entegrasyon izleme (gereksinim 2.1: Admin, entegrasyon/BT yöneticisi):
 //   GET  /integrations/outbox?status=&target=&invoiceId=
 //   POST /integrations/outbox/{id}/retry   -> manuel müdahale bekleyeni baştan dene
 //   POST /integrations/outbox/dispatch     -> işçiyi beklemeden şimdi gönder
 //   POST /integrations/mock/scenario       -> mock GİB davranışı (sadece Development)
 [ApiController]
 [Route("integrations")]
-[Authorize(Roles = AuthRoles.Admin)]
+[Authorize(Policy = AuthPolicies.ManageIntegrations)]
 public class OutboxController(
     BillingDbContext db,
     OutboxDispatcher dispatcher,

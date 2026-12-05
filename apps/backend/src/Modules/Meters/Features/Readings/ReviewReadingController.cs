@@ -10,12 +10,12 @@ namespace Kcetas.Meters.Features.Readings;
 
 public sealed record RejectReadingRequest([Required, MaxLength(300)] string Reason);
 
-// Anomalili okumanın doğrulanması (sadece Admin; roller genişleyince faturalama uzmanı da):
+// Anomalili okumanın doğrulanması (Admin, faturalama uzmanı):
 //   POST /meters/{id}/readings/{readingId}/approve
 //   POST /meters/{id}/readings/{readingId}/reject   { "reason": "..." }
 [ApiController]
 [Route("meters/{id:guid}/readings/{readingId:guid}")]
-[Authorize(Roles = AuthRoles.Admin)]
+[Authorize(Policy = AuthPolicies.ReviewReadings)]
 public class ReviewReadingController(MetersDbContext db, TimeProvider clock) : ControllerBase
 {
     [HttpPost("approve")]

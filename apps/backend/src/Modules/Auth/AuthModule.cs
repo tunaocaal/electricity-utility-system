@@ -71,7 +71,24 @@ public static class AuthModule
                 };
             });
 
-        services.AddAuthorization();
+        // Kim neyi yapabilir: tek yer. Admin her politikada var.
+        services.AddAuthorization(options =>
+        {
+            void Policy(string name, params UserRole[] roles) =>
+                options.AddPolicy(name, p => p.RequireRole([nameof(UserRole.Admin), .. roles.Select(r => r.ToString())]));
+
+            Policy(AuthPolicies.ManageUsers);
+            Policy(AuthPolicies.ManageMeterInstallations);
+            Policy(AuthPolicies.ReviewReadings, UserRole.BillingSpecialist);
+            Policy(AuthPolicies.ManageWorkOrders, UserRole.FieldSupervisor);
+            Policy(AuthPolicies.ManageInvoices, UserRole.BillingSpecialist);
+            Policy(AuthPolicies.ManageTariffs, UserRole.BillingSpecialist);
+            Policy(AuthPolicies.ManageIntegrations, UserRole.IntegrationAdmin);
+            Policy(AuthPolicies.ViewAuditLog, UserRole.Auditor);
+        });
+
+        // Denetçi salt okunur: GET dışındaki her isteği reddet (giriş/çıkış uçları hariç).
+        mvc.AddMvcOptions(o => o.Filters.Add<ReadOnlyRoleFilter>());
 
         // Giriş uçlarına IP başına istek sınırı (bkz. AuthRateLimits).
         services.AddAuthRateLimits();

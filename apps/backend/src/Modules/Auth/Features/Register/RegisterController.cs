@@ -1,3 +1,4 @@
+using Kcetas.Auth.Contracts;
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Kcetas.Auth.Infrastructure;
@@ -14,7 +15,7 @@ namespace Kcetas.Auth.Features.Register;
 [ApiController]
 [Route("auth/register")]
 [EnableRateLimiting(AuthRateLimits.Policy)]
-[Authorize(Roles = nameof(UserRole.Admin))]
+[Authorize(Policy = AuthPolicies.ManageUsers)]
 public class RegisterController(
     AuthDbContext db,
     IPasswordHasher<User> passwordHasher,

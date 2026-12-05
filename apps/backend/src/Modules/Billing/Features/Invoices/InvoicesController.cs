@@ -13,8 +13,8 @@ public sealed record CancelInvoiceRequest([Required, MaxLength(Invoice.Cancellat
 
 //   GET  /invoices?subscriptionId=&status=&page=&pageSize=
 //   GET  /invoices/{id}
-//   POST /invoices/{id}/approve            (Admin)  -> onay; okumalar "faturaya aktarıldı"
-//   POST /invoices/{id}/cancel  {reason}   (Admin)  -> iptal; okumalar yeniden faturalanabilir
+//   POST /invoices/{id}/approve            (Admin, faturalama uzmanı)  -> onay; okumalar "faturaya aktarıldı"
+//   POST /invoices/{id}/cancel  {reason}   (Admin, faturalama uzmanı)  -> iptal; okumalar yeniden faturalanabilir
 [ApiController]
 [Route("invoices")]
 [Authorize]
@@ -59,7 +59,7 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
     }
 
     [HttpPost("{id:guid}/approve")]
-    [Authorize(Roles = AuthRoles.Admin)]
+    [Authorize(Policy = AuthPolicies.ManageInvoices)]
     public async Task<IActionResult> Approve(Guid id, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId) return Unauthorized();
@@ -89,7 +89,7 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
     }
 
     [HttpPost("{id:guid}/cancel")]
-    [Authorize(Roles = AuthRoles.Admin)]
+    [Authorize(Policy = AuthPolicies.ManageInvoices)]
     public async Task<IActionResult> Cancel(Guid id, CancelInvoiceRequest request, CancellationToken ct)
     {
         var invoice = await Load(id, tracking: true, ct);

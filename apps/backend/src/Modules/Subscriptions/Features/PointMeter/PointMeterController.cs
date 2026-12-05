@@ -39,7 +39,7 @@ public class PointMeterController(SubscriptionsDbContext db, IMeterInstallations
     // Sahada bağlama/sökme artık iş emriyle yapılır (endeks + mühür zorunlu). Bu doğrudan uçlar
     // sadece Admin'e açık: veri düzeltme / acil durum için.
     [HttpPut]
-    [Authorize(Roles = AuthRoles.Admin)]
+    [Authorize(Policy = AuthPolicies.ManageMeterInstallations)]
     public async Task<IActionResult> Install(Guid id, InstallMeterRequest request, CancellationToken ct)
     {
         if (!await PointExists(id, ct))
@@ -60,7 +60,7 @@ public class PointMeterController(SubscriptionsDbContext db, IMeterInstallations
     }
 
     [HttpDelete]
-    [Authorize(Roles = AuthRoles.Admin)]
+    [Authorize(Policy = AuthPolicies.ManageMeterInstallations)]
     public async Task<IActionResult> Remove(Guid id, CancellationToken ct)
     {
         if (!await PointExists(id, ct))

@@ -25,11 +25,11 @@ public sealed record CompleteWorkOrderRequest(
 }
 
 // İş emri adımları:
-//   POST /work-orders/{id}/assign    { userId }  -> ata (Admin)
+//   POST /work-orders/{id}/assign    { userId }  -> ata (Admin, saha amiri)
 //   POST /work-orders/{id}/start                -> sahaya çıktım (atanan kişi)
 //   POST /work-orders/{id}/complete  { sonuç }   -> tamamla; sonuç Meters'a işlenir (atanan kişi)
 //   POST /work-orders/{id}/fail      { reason }  -> yapılamadı (atanan kişi)
-//   POST /work-orders/{id}/cancel    { reason }  -> iptal (Admin)
+//   POST /work-orders/{id}/cancel    { reason }  -> iptal (Admin, saha amiri)
 [ApiController]
 [Route("work-orders/{id:guid}")]
 [Authorize]
@@ -40,7 +40,7 @@ public class WorkOrderActionsController(
     TimeProvider clock) : ControllerBase
 {
     [HttpPost("assign")]
-    [Authorize(Roles = AuthRoles.Admin)]
+    [Authorize(Policy = AuthPolicies.ManageWorkOrders)]
     public async Task<IActionResult> Assign(Guid id, AssignWorkOrderRequest request, CancellationToken ct)
     {
         if (!await users.ExistsAsync(request.UserId!.Value, ct))
@@ -61,7 +61,7 @@ public class WorkOrderActionsController(
         Act(id, (w, user, now) => w.Fail(request.Reason, user, now), ct);
 
     [HttpPost("cancel")]
-    [Authorize(Roles = AuthRoles.Admin)]
+    [Authorize(Policy = AuthPolicies.ManageWorkOrders)]
     public Task<IActionResult> Cancel(Guid id, ReasonRequest request, CancellationToken ct) =>
         Act(id, (w, _, now) => w.Cancel(request.Reason, now), ct);
 
