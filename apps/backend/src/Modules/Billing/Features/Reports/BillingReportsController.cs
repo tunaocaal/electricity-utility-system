@@ -1,3 +1,4 @@
+using Kcetas.Settings.Contracts;
 using Kcetas.Auth.Contracts;
 using Kcetas.Billing.Domain;
 using Kcetas.Billing.Infrastructure.Persistence;
@@ -14,7 +15,7 @@ namespace Kcetas.Billing.Features.Reports;
 [ApiController]
 [Route("reports/billing")]
 [Authorize(Policy = AuthPolicies.ViewReports)]
-public class BillingReportsController(BillingDbContext db, TimeProvider clock) : ControllerBase
+public class BillingReportsController(BillingDbContext db, ISystemParameters parameters, TimeProvider clock) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Period([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
@@ -69,12 +70,14 @@ public class BillingReportsController(BillingDbContext db, TimeProvider clock) :
             .Take(Math.Clamp(take, 1, 1000))
             .ToListAsync(ct);
 
+        var waitDays = (await parameters.GetAsync(ct)).DisconnectionWaitBusinessDays;
+
         return Ok(candidates.Select(c => new
         {
             c.SubscriptionId, c.SubscriptionNumber, c.SubscriberName, c.UniqueCode, c.OverdueInvoices, c.OverdueAmount,
             c.OldestDueDate, c.WarningSentAt,
             DisconnectionAllowedFrom = c.WarningSentAt is { } w
-                ? BillingRules.AddBusinessDays(DateOnly.FromDateTime(w.UtcDateTime), BillingRules.DisconnectionWaitBusinessDays)
+                ? BillingRules.AddBusinessDays(DateOnly.FromDateTime(w.UtcDateTime), waitDays)
                 : (DateOnly?)null
         }));
     }

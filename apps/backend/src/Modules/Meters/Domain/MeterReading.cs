@@ -85,7 +85,8 @@ public sealed class MeterReading
         DateTimeOffset readAt,
         Guid readByUserId,
         DateTimeOffset now,
-        Guid? workOrderId = null)
+        Guid? workOrderId = null,
+        decimal highConsumptionFactor = ReadingRules.DefaultHighConsumptionFactor)
     {
         var reading = New(meter, type, source, note, readAt, readByUserId, now);
         reading.WorkOrderId = workOrderId;
@@ -129,7 +130,7 @@ public sealed class MeterReading
 
         reading.Value = value;
         (reading.IsAnomaly, reading.AnomalyReason) = ReadingRules.CheckAnomaly(
-            type, reading.Consumption, previous?.ReadAt, readAt, typicalDailyConsumption);
+            type, reading.Consumption, previous?.ReadAt, readAt, typicalDailyConsumption, highConsumptionFactor);
 
         // Gereksinim 10.1: anomali varsa doğrulama bekler; yoksa doğrudan onaylı.
         reading.Status = reading.IsAnomaly ? ReadingStatus.PendingReview : ReadingStatus.Approved;

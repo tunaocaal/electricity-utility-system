@@ -1,3 +1,4 @@
+using Kcetas.Settings.Contracts;
 using Kcetas.Billing.Domain;
 using Kcetas.Billing.Infrastructure.Persistence;
 using Kcetas.Meters.Contracts;
@@ -33,6 +34,7 @@ public sealed class InvoiceFactory(
     BillingDbContext db,
     ISubscriptionsForBilling subscriptions,
     IMeterReadings meterReadings,
+    ISystemParameters parameters,
     TimeProvider clock)
 {
     // until: kapanış faturası için dönem sonu (son okumanın anı dahil). Verilmezse feshedilmiş sözleşmede
@@ -119,7 +121,7 @@ public sealed class InvoiceFactory(
         var invoice = Invoice.Create(
             subject, periodStart, periodEnd, consumption, valid.Select(r => r.ReadingId).ToList(), tariff,
             charges.Select(c => new ExtraCharge(c.Id, c.Description, c.Amount)).ToList(),
-            DateOnly.FromDateTime(now.UtcDateTime), BillingRules.DueDays, userId, now);
+            DateOnly.FromDateTime(now.UtcDateTime), (await parameters.GetAsync(ct)).DueDays, userId, now);
 
         db.Invoices.Add(invoice);
 

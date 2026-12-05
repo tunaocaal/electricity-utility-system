@@ -1,3 +1,4 @@
+using Kcetas.Settings.Contracts;
 using Kcetas.Billing.Domain;
 using Kcetas.Billing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ namespace Kcetas.Billing.Infrastructure.Integration;
 public sealed class OutboxDispatcher(
     BillingDbContext db,
     IIntegrationClient client,
+    ISystemParameters parameters,
     TimeProvider clock,
     ILogger<OutboxDispatcher> logger)
 {
@@ -18,6 +20,7 @@ public sealed class OutboxDispatcher(
     public async Task<int> DispatchDueAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
+        var maxAttempts = (await parameters.GetAsync(ct)).OutboxMaxAttempts;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
@@ -61,7 +64,7 @@ public sealed class OutboxDispatcher(
             }
             else
             {
-                message.MarkFailed(result.ErrorCode ?? "UNKNOWN", result.ErrorMessage ?? "", result.Transient, now);
+                message.MarkFailed(result.ErrorCode ?? "UNKNOWN", result.ErrorMessage ?? "", result.Transient, now, maxAttempts);
 
                 if (message.Status == OutboxStatus.ManualIntervention)
                 {

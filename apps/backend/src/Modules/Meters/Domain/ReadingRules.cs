@@ -3,11 +3,11 @@ using System.Globalization;
 namespace Kcetas.Meters.Domain;
 
 // Okuma doğrulama kuralları ve eşikleri tek yerde.
-// Gereksinim 10.2'ye göre bu eşikler ileride parametre tablosuna taşınacak (şimdilik sabit).
+// Aşırı tüketim katsayısı parametre tablosundan gelir (Settings: readings.high_consumption_factor).
 public static class ReadingRules
 {
-    // Günlük tüketim, son dönemlerin günlük ortalamasının bu katını aşarsa "aşırı tüketim".
-    public const decimal HighConsumptionFactor = 3m;
+    // Günlük tüketim, son dönemlerin günlük ortalamasının bu katını aşarsa "aşırı tüketim". Parametre yoksa bu.
+    public const decimal DefaultHighConsumptionFactor = 3m;
 
     // Ortalama için bakılan son geçerli okuma aralığı sayısı.
     public const int TypicalWindow = 3;
@@ -19,7 +19,8 @@ public static class ReadingRules
         decimal? consumption,
         DateTimeOffset? previousReadAt,
         DateTimeOffset readAt,
-        decimal? typicalDailyConsumption)
+        decimal? typicalDailyConsumption,
+        decimal highConsumptionFactor = DefaultHighConsumptionFactor)
     {
         if (type != ReadingType.Periodic || consumption is null || previousReadAt is null)
         {
@@ -36,11 +37,11 @@ public static class ReadingRules
             var days = (decimal)Math.Max((readAt - previousReadAt.Value).TotalDays, 1);
             var daily = consumption.Value / days;
 
-            if (daily > typicalDailyConsumption.Value * HighConsumptionFactor)
+            if (daily > typicalDailyConsumption.Value * highConsumptionFactor)
             {
                 // InvariantCulture: sunucu Türkçe kültürde çalışsa da İngilizce mesajda "70.83" yazsın, "70,83" değil.
                 return (true, string.Create(CultureInfo.InvariantCulture,
-                    $"Daily consumption {daily:0.##} kWh is more than {HighConsumptionFactor}x the usual {typicalDailyConsumption.Value:0.##} kWh."));
+                    $"Daily consumption {daily:0.##} kWh is more than {highConsumptionFactor}x the usual {typicalDailyConsumption.Value:0.##} kWh."));
             }
         }
 

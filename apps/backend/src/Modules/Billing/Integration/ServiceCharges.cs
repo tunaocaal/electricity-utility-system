@@ -1,3 +1,4 @@
+using Kcetas.Settings.Contracts;
 using Kcetas.Billing.Contracts;
 using Kcetas.Billing.Domain;
 using Kcetas.Billing.Infrastructure.Persistence;
@@ -6,7 +7,7 @@ using Npgsql;
 
 namespace Kcetas.Billing.Integration;
 
-internal sealed class ServiceCharges(BillingDbContext db, TimeProvider clock) : IServiceCharges
+internal sealed class ServiceCharges(BillingDbContext db, ISystemParameters parameters, TimeProvider clock) : IServiceCharges
 {
     public async Task AddReconnectionFeeAsync(Guid subscriptionId, Guid workOrderId, CancellationToken ct)
     {
@@ -16,7 +17,7 @@ internal sealed class ServiceCharges(BillingDbContext db, TimeProvider clock) : 
         }
 
         db.ServiceCharges.Add(ServiceCharge.Create(subscriptionId, ServiceChargeType.ReconnectionFee,
-            "Kesme-bağlama bedeli", BillingRules.ReconnectionFee, workOrderId, clock.GetUtcNow()));
+            "Kesme-bağlama bedeli", (await parameters.GetAsync(ct)).ReconnectionFee, workOrderId, clock.GetUtcNow()));
 
         try
         {

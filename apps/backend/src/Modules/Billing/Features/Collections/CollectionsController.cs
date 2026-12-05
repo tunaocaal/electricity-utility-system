@@ -1,3 +1,4 @@
+using Kcetas.Settings.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Kcetas.Auth.Contracts;
@@ -27,7 +28,7 @@ public sealed record PaymentResponse(Guid Id, Guid InvoiceId, decimal Amount, Pa
 //   POST /collections/overdue-check        -> son ödemesi geçmiş faturalara kesme uyarısı (faturalama uzmanı)
 [ApiController]
 [Authorize]
-public class CollectionsController(BillingDbContext db, IDebts debts, INotifier notifier, TimeProvider clock) : ControllerBase
+public class CollectionsController(BillingDbContext db, IDebts debts, INotifier notifier, ISystemParameters parameters, TimeProvider clock) : ControllerBase
 {
     private static readonly CultureInfo TurkishCulture = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -104,10 +105,11 @@ public class CollectionsController(BillingDbContext db, IDebts debts, INotifier 
             .ToListAsync(ct);
 
         var warned = 0;
+        var waitDays = (await parameters.GetAsync(ct)).DisconnectionWaitBusinessDays;
 
         foreach (var invoice in overdue)
         {
-            var allowedFrom = BillingRules.AddBusinessDays(today, BillingRules.DisconnectionWaitBusinessDays);
+            var allowedFrom = BillingRules.AddBusinessDays(today, waitDays);
             // Aboneye giden Türkçe metin Türkçe biçimde ("499,96 TL"); API'nin İngilizce hata mesajları ise kültürden bağımsız.
             var message = string.Create(TurkishCulture,
                 $"{invoice.Number} numaralı, {invoice.Remaining:0.00} TL tutarlı faturanızın son ödeme tarihi ({invoice.DueDate:dd.MM.yyyy}) geçmiştir. " +

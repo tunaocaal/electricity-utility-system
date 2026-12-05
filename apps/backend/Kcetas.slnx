@@ -32,6 +32,11 @@
     <Project Path="src/Modules/Notifications/Kcetas.Notifications.csproj" />
     <Project Path="src/Modules/Notifications/Test/Kcetas.Notifications.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Settings/">
+    <Project Path="src/Modules/Settings/Contracts/Kcetas.Settings.Contracts.csproj" />
+    <Project Path="src/Modules/Settings/Kcetas.Settings.csproj" />
+    <Project Path="src/Modules/Settings/Test/Kcetas.Settings.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Subscriptions/">
     <Project Path="src/Modules/Subscriptions/Contracts/Kcetas.Subscriptions.Contracts.csproj" />
     <Project Path="src/Modules/Subscriptions/Kcetas.Subscriptions.csproj" />

@@ -21,6 +21,7 @@
     <ProjectReference Include="..\Notifications\Contracts\Kcetas.Notifications.Contracts.csproj" />
     <ProjectReference Include="..\Subscriptions\Contracts\Kcetas.Subscriptions.Contracts.csproj" />
     <ProjectReference Include="Contracts\Kcetas.Billing.Contracts.csproj" />
+    <ProjectReference Include="..\Settings\Contracts\Kcetas.Settings.Contracts.csproj" />
   </ItemGroup>
 
   <!-- Tests and Contracts are separate projects -->

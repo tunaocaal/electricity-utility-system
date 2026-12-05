@@ -2,6 +2,7 @@ using System.Globalization;
 using Kcetas.Meters.Domain;
 using Kcetas.Meters.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Kcetas.Settings.Contracts;
 using Npgsql;
 
 namespace Kcetas.Meters.Features.Readings;
@@ -22,7 +23,7 @@ public sealed record RecordOutcome(RecordStatus Status, MeterReading? Reading, s
 
 // Okuma kaydetme kuralları tek yerde: tekli uç (POST /meters/{id}/readings) ve saha cihazının
 // toplu senkronizasyonu (POST /sync/readings) aynısını kullanır.
-public sealed class ReadingRecorder(MetersDbContext db, TimeProvider clock)
+public sealed class ReadingRecorder(MetersDbContext db, TimeProvider clock, ISystemParameters parameters)
 {
     // clientId: saha cihazının okumaya verdiği Id (çevrimdışı kuyruk). Aynı Id ikinci kez gelirse yeni kayıt açılmaz.
     public async Task<RecordOutcome> RecordAsync(Guid meterId, RecordReadingRequest request, Guid? clientId, Guid userId, CancellationToken ct)
@@ -84,9 +85,12 @@ public sealed class ReadingRecorder(MetersDbContext db, TimeProvider clock)
 
             if (errors.Count > 0) return new RecordOutcome(RecordStatus.Invalid, null, null, errors);
 
+            var factor = (await parameters.GetAsync(ct)).HighConsumptionFactor;
+
             reading = MeterReading.Record(
                 meter, request.Type, request.Source, request.Value!.Value, previous, hasReadingSinceInstall,
-                ReadingRules.TypicalDailyConsumption(recent), request.Note, readAt, userId, now);
+                ReadingRules.TypicalDailyConsumption(recent), request.Note, readAt, userId, now,
+                highConsumptionFactor: factor);
         }
 
         if (clientId is { } id) reading.SetClientId(id);

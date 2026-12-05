@@ -1,3 +1,4 @@
+using Kcetas.Settings.Contracts;
 using Kcetas.Billing.Contracts;
 using Kcetas.Billing.Domain;
 using Kcetas.Billing.Infrastructure.Persistence;
@@ -5,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Billing.Integration;
 
-internal sealed class Debts(BillingDbContext db, TimeProvider clock) : IDebts
+internal sealed class Debts(BillingDbContext db, ISystemParameters parameters, TimeProvider clock) : IDebts
 {
     public async Task<DebtStatus> GetAsync(Guid subscriptionId, CancellationToken ct)
     {
@@ -30,7 +31,7 @@ internal sealed class Debts(BillingDbContext db, TimeProvider clock) : IDebts
             return new DebtStatus(amount, overdue.Count, null, null, false, "No disconnection warning has been sent yet.");
         }
 
-        var allowedFrom = BillingRules.AddBusinessDays(DateOnly.FromDateTime(warning.Value.UtcDateTime), BillingRules.DisconnectionWaitBusinessDays);
+        var allowedFrom = BillingRules.AddBusinessDays(DateOnly.FromDateTime(warning.Value.UtcDateTime), (await parameters.GetAsync(ct)).DisconnectionWaitBusinessDays);
 
         return today >= allowedFrom
             ? new DebtStatus(amount, overdue.Count, warning, allowedFrom, true, null)

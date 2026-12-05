@@ -27,7 +27,7 @@ public enum OutboxStatus
 // Gönderimi arka plan işçisi (OutboxDispatcher) yapar; hata olursa artan bekleme süresiyle tekrar dener.
 public sealed class OutboxMessage
 {
-    public const int MaxAttempts = 5;                                   // gereksinim ENT-03: parametrik
+    public const int DefaultMaxAttempts = 5;   // gereksinim ENT-03: asıl değer parametre tablosunda (integration.outbox_max_attempts)
     public static readonly TimeSpan FirstRetryDelay = TimeSpan.FromSeconds(10);
 
     public Guid Id { get; private set; }
@@ -92,7 +92,7 @@ public sealed class OutboxMessage
 
     // transient: geçici hata (zaman aşımı, servis kapalı) -> tekrar dene. Kalıcı (şema hatası, alıcı yok)
     // tekrar denemekle düzelmez -> doğrudan manuel müdahale.
-    public void MarkFailed(string errorCode, string errorMessage, bool transient, DateTimeOffset now)
+    public void MarkFailed(string errorCode, string errorMessage, bool transient, DateTimeOffset now, int maxAttempts = DefaultMaxAttempts)
     {
         EnsurePending();
         AttemptCount++;
@@ -100,7 +100,7 @@ public sealed class OutboxMessage
         LastErrorCode = errorCode;
         LastErrorMessage = errorMessage.Length > 500 ? errorMessage[..500] : errorMessage;
 
-        if (!transient || AttemptCount >= MaxAttempts)
+        if (!transient || AttemptCount >= maxAttempts)
         {
             Status = OutboxStatus.ManualIntervention;
             return;

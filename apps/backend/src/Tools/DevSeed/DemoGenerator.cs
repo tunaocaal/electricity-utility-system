@@ -13,6 +13,9 @@ namespace Kcetas.DevSeed;
 // Bütün kayıtlar açıkça demo: soyad ve adreste "[DEMO]", sayaç seri numarası "DEMO-" (GUV-REQ-03).
 internal static class DemoGenerator
 {
+    // Parametre tablosundaki billing.due_days varsayılanı (demo verisi geçmişe dönük, sabit yeterli).
+    private const int DemoDueDays = 15;
+
     public const string Marker = "[DEMO]";
 
     private static readonly string[] FirstNames = ["Ahmet", "Mehmet", "Ayşe", "Fatma", "Mustafa", "Emine", "Ali", "Hatice", "Hüseyin", "Zeynep", "İbrahim", "Elif", "Hasan", "Merve", "Osman", "Büşra", "Yusuf", "Esra", "Murat", "Selin"];
@@ -76,7 +79,7 @@ internal static class DemoGenerator
                 var paid = m < unpaidFrom;
 
                 plan.Invoices.Add(new DemoInvoice(Guid.CreateVersion7(), subscriptionId, subscriber, point, start.ReadAt, end.ReadAt,
-                    end.Consumption.Value, tariff.Id, calculated, issue, issue.AddDays(BillingRules.DueDays), paid, end.Id));
+                    end.Consumption.Value, tariff.Id, calculated, issue, issue.AddDays(DemoDueDays), paid, end.Id));
 
                 end.BilledInvoiceId = plan.Invoices[^1].Id;
             }
