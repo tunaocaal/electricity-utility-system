@@ -17,6 +17,10 @@ public sealed record SubscriptionResponse
     public required DateOnly StartDate { get; init; }
     public DateOnly? EndDate { get; init; }
     public required decimal SecurityDeposit { get; init; }
+    public DateTimeOffset? DepositPaidAt { get; init; }
+    public DateTimeOffset? ActivatedAt { get; init; }
+    public Guid? StartMeterId { get; init; }
+    public decimal? StartReadingValue { get; init; }
     public required Guid SubscriberId { get; init; }
     public required string SubscriberName { get; init; }
     public required Guid ConsumptionPointId { get; init; }
@@ -44,6 +48,10 @@ public static class SubscriptionQueries
                 StartDate = s.StartDate,
                 EndDate = s.EndDate,
                 SecurityDeposit = s.SecurityDeposit,
+                DepositPaidAt = s.DepositPaidAt,
+                ActivatedAt = s.ActivatedAt,
+                StartMeterId = s.StartMeterId,
+                StartReadingValue = s.StartReadingValue,
                 SubscriberId = sub.Id,
                 // Subscriber.DisplayName veritabanında yok (hesaplanan değer); SQL'e çevrilebilsin diye burada açık yazıyoruz.
                 SubscriberName = sub.Type == SubscriberType.Individual ? sub.FirstName + " " + sub.LastName : sub.CompanyName!,

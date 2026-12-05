@@ -49,6 +49,10 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("building_no");
 
+                    b.Property<DateTimeOffset?>("ConnectionApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("connection_approved_at");
+
                     b.Property<decimal>("ConnectionPowerKw")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
@@ -216,6 +220,10 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
                     b.Property<Guid>("ConsumptionPointId")
                         .HasColumnType("uuid")
                         .HasColumnName("consumption_point_id");
@@ -227,6 +235,10 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset?>("DepositPaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deposit_paid_at");
 
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date")
@@ -247,6 +259,19 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("start_date");
 
+                    b.Property<Guid?>("StartMeterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("start_meter_id");
+
+                    b.Property<Guid?>("StartReadingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("start_reading_id");
+
+                    b.Property<decimal?>("StartReadingValue")
+                        .HasPrecision(11, 3)
+                        .HasColumnType("numeric(11,3)")
+                        .HasColumnName("start_reading_value");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -265,8 +290,8 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConsumptionPointId")
                         .IsUnique()
-                        .HasDatabaseName("ix_subscriptions_one_active_per_point")
-                        .HasFilter("status = 'Active'");
+                        .HasDatabaseName("ix_subscriptions_one_open_per_point")
+                        .HasFilter("status <> 'Terminated'");
 
                     b.HasIndex("Number")
                         .IsUnique();

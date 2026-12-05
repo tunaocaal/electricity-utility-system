@@ -13,11 +13,11 @@ namespace Kcetas.Subscriptions.Features.ConsumptionPointStatusChanges;
 [ApiController]
 [Route("consumption-points/{id:guid}")]
 [Authorize]
-public class ConsumptionPointStatusController(SubscriptionsDbContext db) : ControllerBase
+public class ConsumptionPointStatusController(SubscriptionsDbContext db, TimeProvider clock) : ControllerBase
 {
     [HttpPost("approve-connection")]
     public Task<IActionResult> ApproveConnection(Guid id, CancellationToken ct) =>
-        Change(id, ConsumptionPointStatus.PendingConnection, p => p.ApproveConnection(), ct);
+        Change(id, ConsumptionPointStatus.PendingConnection, p => p.ApproveConnection(clock.GetUtcNow()), ct);
 
     [HttpPost("close")]
     public async Task<IActionResult> Close(Guid id, CancellationToken ct)

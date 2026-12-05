@@ -43,6 +43,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
                 .HasDefaultValueSql($"nextval('{Schema}.{UniqueCodeSequence}')::text")
                 .ValueGeneratedOnAdd();
             entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.ConnectionApprovedAt).HasColumnName("connection_approved_at");
             entity.Property(x => x.DistrictId).HasColumnName("district_id");
             entity.Property(x => x.Neighborhood).HasColumnName("neighborhood").HasMaxLength(ConsumptionPoint.NeighborhoodMaxLength).IsRequired();
             entity.Property(x => x.BuildingNo).HasColumnName("building_no").HasMaxLength(ConsumptionPoint.BuildingNoMaxLength);
@@ -126,6 +127,11 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.Property(x => x.StartDate).HasColumnName("start_date");
             entity.Property(x => x.EndDate).HasColumnName("end_date");
             entity.Property(x => x.SecurityDeposit).HasColumnName("security_deposit").HasPrecision(12, 2);
+            entity.Property(x => x.DepositPaidAt).HasColumnName("deposit_paid_at");
+            entity.Property(x => x.ActivatedAt).HasColumnName("activated_at");
+            entity.Property(x => x.StartMeterId).HasColumnName("start_meter_id");
+            entity.Property(x => x.StartReadingId).HasColumnName("start_reading_id");
+            entity.Property(x => x.StartReadingValue).HasColumnName("start_reading_value").HasPrecision(11, 3);
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
             entity.Property(x => x.TerminatedAt).HasColumnName("terminated_at");
@@ -136,12 +142,15 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.HasOne<Subscriber>().WithMany().HasForeignKey(x => x.SubscriberId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ConsumptionPoint>().WithMany().HasForeignKey(x => x.ConsumptionPointId).OnDelete(DeleteBehavior.Restrict);
 
-            // Bir noktada aynı anda tek Active sözleşme (kısmi unique index). Bitmiş sözleşmeler
-            // filtre dışında kaldığı için bir noktanın geçmişte birçok sözleşmesi olabilir.
+            // Bir noktada aynı anda tek AÇIK sözleşme (ABN-01): bekleyen de sayılır, yoksa aynı noktaya
+            // iki "güvence bekliyor" sözleşme açılıp ikisi de aktifleşmeye çalışırdı. Feshedilenler
+            // filtre dışında: bir noktanın geçmişte birçok sözleşmesi olabilir.
             entity.HasIndex(x => x.ConsumptionPointId)
                 .IsUnique()
-                .HasFilter("status = 'Active'")
-                .HasDatabaseName("ix_subscriptions_one_active_per_point");
+                .HasFilter("status <> 'Terminated'")
+                .HasDatabaseName("ix_subscriptions_one_open_per_point");
+
+            entity.Ignore(x => x.IsOpen);
         });
     }
 }

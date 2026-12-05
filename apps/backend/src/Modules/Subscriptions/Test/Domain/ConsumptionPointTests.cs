@@ -71,7 +71,7 @@ public class ConsumptionPointTests
     {
         var point = Valid();
 
-        point.ApproveConnection();
+        point.ApproveConnection(Now);
         Assert.True(point.CanStartSubscription);
 
         point.Activate();
@@ -90,7 +90,7 @@ public class ConsumptionPointTests
     public void An_active_point_cannot_be_closed_and_a_pending_one_cannot_be_activated()
     {
         var active = Valid();
-        active.ApproveConnection();
+        active.ApproveConnection(Now);
         active.Activate();
         Assert.Throws<InvalidOperationException>(() => active.Close());
 
@@ -103,7 +103,7 @@ public class ConsumptionPointTests
         var point = Valid();
         point.Close();
 
-        Assert.Throws<InvalidOperationException>(() => point.ApproveConnection());
+        Assert.Throws<InvalidOperationException>(() => point.ApproveConnection(Now));
     }
 
     [Fact]

@@ -33,6 +33,9 @@ public sealed class ConsumptionPoint
 
     public ConsumptionPointStatus Status { get; private set; }
 
+    // Bağlantının onaylandığı an: bu noktadaki sözleşmeler bu tarihten önce başlayamaz (ABN-07).
+    public DateTimeOffset? ConnectionApprovedAt { get; private set; }
+
     // Locations modülündeki ilçe. Başka modül olduğu için yabancı anahtar yok;
     // oluştururken IDistricts ile varlığı kontrol ediliyor.
     public int DistrictId { get; private set; }
@@ -123,9 +126,10 @@ public sealed class ConsumptionPoint
     public bool CanStartSubscription => Status is ConsumptionPointStatus.Connectable or ConsumptionPointStatus.Passive;
 
     // Bağlantı onaylandı (saha keşfi / teknik uygunluk).
-    public void ApproveConnection()
+    public void ApproveConnection(DateTimeOffset now)
     {
         Transition(ConsumptionPointStatus.Connectable, ConsumptionPointStatus.PendingConnection);
+        ConnectionApprovedAt = now;
     }
 
     // Sözleşme aktif oldu. Sadece Subscription akışı çağırır.

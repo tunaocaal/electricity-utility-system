@@ -9,7 +9,8 @@ namespace Kcetas.Subscriptions.Features.TerminateSubscription;
 
 public sealed record TerminateSubscriptionRequest([Required] DateOnly? EndDate);
 
-// POST /subscriptions/{id}/terminate -> sözleşmeyi bitir. Zaten bitmişse 409; bitiş başlangıçtan önceyse 400.
+// POST /subscriptions/{id}/terminate -> sözleşmeyi bitir (henüz aktif olmayanı da: vazgeçildi).
+// Zaten bitmişse 409; bitiş başlangıçtan önceyse 400.
 // "Durum değiştiren bir eylem" olduğu için PUT/PATCH değil, adı konmuş bir POST.
 [ApiController]
 [Route("subscriptions/{id:guid}/terminate")]
@@ -26,9 +27,9 @@ public class TerminateSubscriptionController(SubscriptionsDbContext db, TimeProv
             return NotFound();
         }
 
-        if (subscription.Status != SubscriptionStatus.Active)
+        if (subscription.Status == SubscriptionStatus.Terminated)
         {
-            return Conflict("Only an active subscription can be terminated.");
+            return Conflict("The subscription is already terminated.");
         }
 
         if (request.EndDate!.Value < subscription.StartDate)
@@ -37,11 +38,16 @@ public class TerminateSubscriptionController(SubscriptionsDbContext db, TimeProv
             return ValidationProblem(ModelState);
         }
 
-        subscription.Terminate(request.EndDate.Value, clock.GetUtcNow());
+        var wasInUse = subscription.Terminate(request.EndDate.Value, clock.GetUtcNow());
 
-        // Nokta "pasif"e düşer (yeni sözleşme bekler). Sözleşmeyle aynı transaction'da.
-        var point = await db.ConsumptionPoints.FirstAsync(x => x.Id == subscription.ConsumptionPointId, ct);
-        point.Deactivate();
+        // Kullanımdaki (aktif/askıda) sözleşme bittiyse nokta "pasif"e düşer. Aynı DbContext:
+        // sözleşme + nokta TEK SaveChanges'te, yani tek transaction'da yazılır.
+        // (ABN-06 son okuma iş emri + kapanış faturası, o modüller gelince buraya bağlanacak.)
+        if (wasInUse)
+        {
+            var point = await db.ConsumptionPoints.FirstAsync(x => x.Id == subscription.ConsumptionPointId, ct);
+            point.Deactivate();
+        }
 
         await db.SaveChangesAsync(ct);
 

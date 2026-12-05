@@ -7,6 +7,7 @@ public sealed record ConsumptionPointResponse(
     Guid Id,
     string UniqueCode,
     ConsumptionPointStatus Status,
+    DateTimeOffset? ConnectionApprovedAt,
     int DistrictId,
     string Neighborhood,
     string? BuildingNo,
@@ -20,6 +21,6 @@ public sealed record ConsumptionPointResponse(
     Guid CreatedByUserId)
 {
     public static ConsumptionPointResponse From(ConsumptionPoint p) => new(
-        p.Id, p.UniqueCode, p.Status, p.DistrictId, p.Neighborhood, p.BuildingNo, p.UnitNo, p.AddressLine,
+        p.Id, p.UniqueCode, p.Status, p.ConnectionApprovedAt, p.DistrictId, p.Neighborhood, p.BuildingNo, p.UnitNo, p.AddressLine,
         p.Latitude, p.Longitude, p.ConnectionPowerKw, p.ConsumerGroup, p.CreatedAt, p.CreatedByUserId);
 }
