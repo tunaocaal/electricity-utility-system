@@ -30,6 +30,8 @@ public class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbContext(
             // enum'a yeni değer eklenince sıra kayması eski kayıtları bozmaz.
             entity.Property(x => x.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.FailedLoginCount).HasColumnName("failed_login_count");
+            entity.Property(x => x.LockoutEndsAt).HasColumnName("lockout_ends_at");
 
             // Aynı e-postayla iki kullanıcı olamaz.
             entity.HasIndex(x => x.Email).IsUnique();
