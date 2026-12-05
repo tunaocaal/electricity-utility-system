@@ -1,5 +1,6 @@
 using DotNetEnv;
 using Kcetas.Locations;
+using Scalar.AspNetCore;
 
 // .env'yi ortam değişkenlerine yükle, builder'dan ÖNCE olmalı.
 // NoClobber: gerçek ortam değişkeni varsa .env onu ezmez.
@@ -18,9 +19,11 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// Sadece geliştirmede: API dokümanı (/openapi/v1.json) ve onu okuyan arayüz (/scalar).
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
 app.UseHttpsRedirection();
