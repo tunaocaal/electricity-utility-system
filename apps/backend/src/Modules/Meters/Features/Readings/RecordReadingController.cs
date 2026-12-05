@@ -29,6 +29,11 @@ public sealed record RecordReadingRequest(
         if (UnreadableReason == Domain.UnreadableReason.Other && string.IsNullOrWhiteSpace(Note))
             yield return new("A note is required when the reason is Other.", [nameof(Note)]);
 
+        // Son / kesme / değişim okumaları anomali kontrolünden muaf; serbestçe seçilebilseler herkes
+        // tipi değiştirip onay adımını atlayabilirdi. Bu tipler kendi iş akışlarından (iş emirleri) gelecek.
+        if (Type is not (ReadingType.Periodic or ReadingType.Initial))
+            yield return new("This reading type can only be recorded by its work order.", [nameof(Type)]);
+
         if (UnreadableReason is not null && Type != ReadingType.Periodic)
             yield return new("Only a periodic reading can be unreadable.", [nameof(Type)]);
     }
