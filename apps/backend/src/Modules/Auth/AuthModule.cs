@@ -1,11 +1,13 @@
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Kcetas.Auth.Infrastructure.Tokens;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Kcetas.Auth;
 
@@ -34,6 +36,28 @@ public static class AuthModule
             ?? throw new InvalidOperationException("JWT_SECRET is missing.");
 
         services.AddSingleton(sp => new TokenIssuer(jwtSecret, sp.GetRequiredService<TimeProvider>()));
+
+        // Gelen isteklerdeki "Authorization: Bearer <token>" başlığını doğrula.
+        // TokenIssuer'ın ürettiği token'larla aynı anahtar, issuer ve audience.
+        services
+            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                // Claim adlarını olduğu gibi bırak ("sub" -> "sub"); yoksa .NET onları uzun
+                // XML adlarına çevirir (http://schemas.xmlsoap.org/.../nameidentifier).
+                options.MapInboundClaims = false;
+
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = TokenIssuer.Issuer,
+                    ValidAudience = TokenIssuer.Audience,
+                    IssuerSigningKey = TokenIssuer.CreateKey(jwtSecret),
+                    // Varsayılan 5 dk tolerans; süresi biten token 30 sn sonra reddedilsin.
+                    ClockSkew = TimeSpan.FromSeconds(30)
+                };
+            });
+
+        services.AddAuthorization();
 
         return mvc;
     }

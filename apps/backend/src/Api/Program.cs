@@ -1,6 +1,7 @@
 using DotNetEnv;
 using Kcetas.Auth;
 using Kcetas.Locations;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
 // .env'yi ortam değişkenlerine yükle, builder'dan ÖNCE olmalı.
@@ -17,7 +18,27 @@ builder.Services
     .AddAuthModule(builder.Configuration, connectionString)
     .AddLocationsModule(connectionString);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    // Dokümana "Bearer token" giriş yöntemini ekle: Scalar'da token yapıştırma alanı çıkar
+    // ve korumalı endpoint'leri denerken Authorization başlığı gönderilir.
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "POST /auth/login cevabındaki accessToken."
+        };
+
+        document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] }];
+
+        return Task.CompletedTask;
+    });
+});
 
 var app = builder.Build();
 
@@ -30,6 +51,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Önce "kim bu?" (token'ı doğrula), sonra "buna izni var mı?" ([Authorize]). Sıra önemli.
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
