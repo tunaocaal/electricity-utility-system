@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Kcetas.Locations.Domain;
+using Kcetas.Locations.Infrastructure.Persistence.Seed;
 
 namespace Kcetas.Locations.Infrastructure.Persistence;
 
@@ -26,6 +27,9 @@ public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : 
             // Id = plaka kodu: değeri biz veririz, veritabanı otomatik üretmez.
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(50).IsRequired();
+
+            // 81 il sabit veri: migration ile tabloya yazılır.
+            entity.HasData(ProvinceSeed.All);
         });
 
         modelBuilder.Entity<District>(entity =>
