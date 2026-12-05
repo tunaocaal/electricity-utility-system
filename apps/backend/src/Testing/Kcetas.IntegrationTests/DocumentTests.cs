@@ -81,3 +81,31 @@ public class DocumentTests(ApiFixture api)
         }
     }
 }
+
+[Collection(ApiCollection.Name)]
+public class ContractDocumentTests(ApiFixture api)
+{
+    [Fact]
+    public async Task Contract_document_is_generated_archived_and_personal()
+    {
+        var admin = await api.AdminAsync();
+        var s = new Scenario(admin);
+        var (tech, techId) = await api.UserAsync("MeterReader");
+        var sub = await s.ActiveSubscriptionAsync(techId);
+        await sub.CompleteAsync(tech);
+
+        var (officer, _) = await api.UserAsync("ContractOfficer");
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.PostAsJsonAsync($"/subscriptions/{sub.SubscriptionId}/contract-document", new { })).StatusCode);
+
+        var created = await Scenario.Json(await officer.PostAsJsonAsync($"/subscriptions/{sub.SubscriptionId}/contract-document", new { }), HttpStatusCode.Created);
+        var text = await officer.GetStringAsync(created.GetProperty("downloadUrl").GetString());
+
+        Assert.Contains("ELEKTRİK PERAKENDE SATIŞ SÖZLEŞMESİ", text);
+        Assert.Contains("Aktif", text);
+        Assert.Contains("DEMO - SENTETİK VERİ", text);
+
+        var archived = await Scenario.Json(await officer.GetAsync($"/documents?ownerType=Subscription&ownerId={sub.SubscriptionId}"), HttpStatusCode.OK);
+        Assert.Equal("Contract", archived[0].GetProperty("kind").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync(created.GetProperty("downloadUrl").GetString())).StatusCode);
+    }
+}
