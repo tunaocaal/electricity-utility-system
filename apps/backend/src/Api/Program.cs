@@ -14,7 +14,7 @@ var connectionString = PostgresConnectionString.FromConfiguration(builder.Config
 
 builder.Services
     .AddControllers()
-    .AddAuthModule(connectionString)
+    .AddAuthModule(builder.Configuration, connectionString)
     .AddLocationsModule(connectionString);
 
 builder.Services.AddOpenApi();

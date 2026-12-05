@@ -1,7 +1,9 @@
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Infrastructure.Persistence;
+using Kcetas.Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -10,17 +12,28 @@ namespace Kcetas.Auth;
 // Kullanıcılar ve giriş. Diğer modüller buna sadece Kcetas.Auth.Contracts üzerinden bağlanır.
 public static class AuthModule
 {
-    public static IMvcBuilder AddAuthModule(this IMvcBuilder mvc, string connectionString)
+    public static IMvcBuilder AddAuthModule(
+        this IMvcBuilder mvc,
+        IConfiguration configuration,
+        string connectionString)
     {
-        mvc.Services.AddDbContext<AuthDbContext>(options =>
+        var services = mvc.Services;
+
+        services.AddDbContext<AuthDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", AuthDbContext.Schema)));
 
         // Şifre hash'leme: ASP.NET Core'un hazır PasswordHasher'ı (ek paket gerekmez).
-        mvc.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
         // "Şu an saat kaç?" sorusu tek yerden: testte sabit bir saatle değiştirilebilir.
-        mvc.Services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(TimeProvider.System);
+
+        // JWT üretici. Anahtar .env'den; yoksa uygulama hiç açılmaz.
+        var jwtSecret = configuration["JWT_SECRET"]
+            ?? throw new InvalidOperationException("JWT_SECRET is missing.");
+
+        services.AddSingleton(sp => new TokenIssuer(jwtSecret, sp.GetRequiredService<TimeProvider>()));
 
         return mvc;
     }
