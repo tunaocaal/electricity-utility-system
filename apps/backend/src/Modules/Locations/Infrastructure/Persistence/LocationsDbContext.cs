@@ -26,7 +26,7 @@ public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : 
 
             // Id = plaka kodu: değeri biz veririz, veritabanı otomatik üretmez.
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
-            entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(50).IsRequired();
+            entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(Province.NameMaxLength).IsRequired();
 
             // 81 il sabit veri: migration ile tabloya yazılır.
             entity.HasData(ProvinceSeed.All);
@@ -41,7 +41,7 @@ public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : 
             // İlçeler de sabit veri: Id'yi biz veririz (bkz. DistrictSeed), veritabanı üretmez.
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.ProvinceId).HasColumnName("province_id");
-            entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(50).IsRequired();
+            entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(District.NameMaxLength).IsRequired();
 
             // Her ilçe bir ile bağlı. Navigation property olmadan ilişkiyi buradan kuruyoruz:
             // districts.province_id -> provinces.id (yabancı anahtar).
