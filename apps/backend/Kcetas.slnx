@@ -8,6 +8,11 @@
     <Project Path="src/Modules/Auth/Kcetas.Auth.csproj" />
     <Project Path="src/Modules/Auth/Test/Kcetas.Auth.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Billing/">
+    <Project Path="src/Modules/Billing/Contracts/Kcetas.Billing.Contracts.csproj" />
+    <Project Path="src/Modules/Billing/Kcetas.Billing.csproj" />
+    <Project Path="src/Modules/Billing/Test/Kcetas.Billing.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Locations/">
     <Project Path="src/Modules/Locations/Contracts/Kcetas.Locations.Contracts.csproj" />
     <Project Path="src/Modules/Locations/Kcetas.Locations.csproj" />

@@ -1,0 +1,125 @@
+using Kcetas.Billing.Domain;
+using Kcetas.Subscriptions.Contracts;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kcetas.Billing.Infrastructure.Persistence;
+
+public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbContext(options)
+{
+    public const string Schema = "billing";
+    public const string InvoiceNumberSequence = "invoice_number_seq";
+
+    public DbSet<TariffRate> TariffRates => Set<TariffRate>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.HasSequence<long>(InvoiceNumberSequence);
+
+        modelBuilder.Entity<TariffRate>(entity =>
+        {
+            entity.ToTable("tariff_rates");
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.ConsumerGroup).HasColumnName("consumer_group").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.ValidFrom).HasColumnName("valid_from");
+            entity.Property(x => x.EnergyUnitPrice).HasColumnName("energy_unit_price").HasPrecision(10, 4);
+            entity.Property(x => x.DistributionUnitPrice).HasColumnName("distribution_unit_price").HasPrecision(10, 4);
+            entity.Property(x => x.ConsumptionTaxRate).HasColumnName("consumption_tax_rate").HasPrecision(5, 4);
+            entity.Property(x => x.VatRate).HasColumnName("vat_rate").HasPrecision(5, 4);
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
+
+            // Bir grubun aynı tarihten geçerli iki fiyatı olamaz.
+            entity.HasIndex(x => new { x.ConsumerGroup, x.ValidFrom }).IsUnique();
+
+            entity.HasData(TariffSeed.All);
+        });
+
+        modelBuilder.Entity<Invoice>(entity =>
+        {
+            entity.ToTable("invoices", table =>
+            {
+                table.HasCheckConstraint("ck_invoices_period", "period_end_at > period_start_at");
+                table.HasCheckConstraint("ck_invoices_total", "total = subtotal + tax_total");
+            });
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.Number).HasColumnName("number").HasMaxLength(20)
+                .HasDefaultValueSql($"'KC' || to_char(current_date, 'YYYY') || lpad(nextval('{Schema}.{InvoiceNumberSequence}')::text, 7, '0')")
+                .ValueGeneratedOnAdd();
+            entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.SubscriptionId).HasColumnName("subscription_id");
+            entity.Property(x => x.SubscriptionNumber).HasColumnName("subscription_number");
+            entity.Property(x => x.SubscriberId).HasColumnName("subscriber_id");
+            entity.Property(x => x.SubscriberName).HasColumnName("subscriber_name").HasMaxLength(250);
+            entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
+            entity.Property(x => x.UniqueCode).HasColumnName("unique_code").HasMaxLength(20);
+            entity.Property(x => x.PeriodStartAt).HasColumnName("period_start_at");
+            entity.Property(x => x.PeriodEndAt).HasColumnName("period_end_at");
+            entity.Property(x => x.ConsumptionKwh).HasColumnName("consumption_kwh").HasPrecision(16, 3);
+            entity.Property(x => x.TariffRateId).HasColumnName("tariff_rate_id");
+            entity.Property(x => x.Subtotal).HasColumnName("subtotal").HasPrecision(14, 2);
+            entity.Property(x => x.TaxTotal).HasColumnName("tax_total").HasPrecision(14, 2);
+            entity.Property(x => x.Total).HasColumnName("total").HasPrecision(14, 2);
+            entity.Property(x => x.IssueDate).HasColumnName("issue_date");
+            entity.Property(x => x.DueDate).HasColumnName("due_date");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(x => x.ApprovedAt).HasColumnName("approved_at");
+            entity.Property(x => x.ApprovedByUserId).HasColumnName("approved_by_user_id");
+            entity.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
+            entity.Property(x => x.CancellationReason).HasColumnName("cancellation_reason").HasMaxLength(Invoice.CancellationReasonMaxLength);
+
+            entity.HasIndex(x => x.Number).IsUnique();
+            entity.HasIndex(x => new { x.SubscriptionId, x.PeriodEndAt });
+
+            // Bir sözleşmenin aynı anda tek "onay bekleyen" faturası olur: o onaylanmadan / iptal
+            // edilmeden yenisi hesaplanmaz (iki fatura aynı okumaları toplamasın).
+            entity.HasIndex(x => x.SubscriptionId)
+                .IsUnique()
+                .HasFilter("status = 'Calculated'")
+                .HasDatabaseName("ix_invoices_one_calculated_per_subscription");
+
+            // Tarife satırı silinemez (faturası olan fiyat geçmişte kalmalı).
+            entity.HasOne<TariffRate>().WithMany().HasForeignKey(x => x.TariffRateId).OnDelete(DeleteBehavior.Restrict);
+
+            // Kalemler ve okumalar faturanın parçası: fatura ile birlikte yüklenir/kaydedilir.
+            entity.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(x => x.Readings).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            entity.Navigation(x => x.Readings).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<InvoiceLine>(entity =>
+        {
+            entity.ToTable("invoice_lines");
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            entity.Property(x => x.Order).HasColumnName("line_order");
+            entity.Property(x => x.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Description).HasColumnName("description").HasMaxLength(100);
+            entity.Property(x => x.Quantity).HasColumnName("quantity").HasPrecision(16, 3);
+            entity.Property(x => x.UnitPrice).HasColumnName("unit_price").HasPrecision(10, 4);
+            entity.Property(x => x.Amount).HasColumnName("amount").HasPrecision(14, 2);
+        });
+
+        modelBuilder.Entity<InvoiceReading>(entity =>
+        {
+            entity.ToTable("invoice_readings");
+            entity.HasKey(x => new { x.InvoiceId, x.ReadingId });
+
+            entity.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            entity.Property(x => x.ReadingId).HasColumnName("reading_id");
+
+            entity.HasIndex(x => x.ReadingId);
+        });
+    }
+}

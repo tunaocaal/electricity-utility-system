@@ -22,6 +22,7 @@
     <ProjectReference Include="..\Modules\Meters\Kcetas.Meters.csproj" />
     <ProjectReference Include="..\Modules\Subscriptions\Kcetas.Subscriptions.csproj" />
     <ProjectReference Include="..\Modules\WorkOrders\Kcetas.WorkOrders.csproj" />
+    <ProjectReference Include="..\Modules\Billing\Kcetas.Billing.csproj" />
   </ItemGroup>
 
 </Project>

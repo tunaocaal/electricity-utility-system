@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using DotNetEnv;
 using Kcetas.Auth;
+using Kcetas.Billing;
 using Kcetas.Locations;
 using Kcetas.Meters;
 using Kcetas.Subscriptions;
@@ -25,7 +26,8 @@ builder.Services
     .AddLocationsModule(connectionString)
     .AddMetersModule(connectionString)
     .AddSubscriptionsModule(connectionString)
-    .AddWorkOrdersModule(connectionString);
+    .AddWorkOrdersModule(connectionString)
+    .AddBillingModule(connectionString);
 
 builder.Services.AddOpenApi(options =>
 {
