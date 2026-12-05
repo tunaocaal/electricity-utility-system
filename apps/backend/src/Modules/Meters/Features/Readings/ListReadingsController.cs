@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Meters.Features.Readings;
 
-// GET /meters/{id}/readings?page=1&pageSize=20 -> en yeniden eskiye okumalar, her birinin tüketimiyle.
+// GET /meters/{id}/readings?status=PendingReview&page=1&pageSize=20 -> en yeniden eskiye okumalar.
+// Tüketim okuma anında hesaplanıp saklandığı için burada hesap yok, sadece okuma.
 [ApiController]
 [Route("meters/{id:guid}/readings")]
 [Authorize]
@@ -18,44 +19,32 @@ public class ListReadingsController(MetersDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(
         Guid id,
+        [FromQuery] ReadingStatus? status,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, MaxPageSize)] int pageSize = 20,
         CancellationToken ct = default)
     {
-        var multiplier = await db.Meters.Where(x => x.Id == id).Select(x => (decimal?)x.Multiplier).FirstOrDefaultAsync(ct);
-
-        if (multiplier is null)
+        if (!await db.Meters.AnyAsync(x => x.Id == id, ct))
         {
             return NotFound();
         }
 
         var query = db.MeterReadings.AsNoTracking().Where(x => x.MeterId == id);
 
-        var total = await query.CountAsync(ct);
-
-        // Her satırın tüketimi için bir öncekine ihtiyaç var: sayfanın son satırının öncesini de
-        // görebilmek için bir fazla (pageSize + 1) okuyoruz.
-        var rows = await query
-            .OrderByDescending(x => x.ReadAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize + 1)
-            .ToListAsync(ct);
-
-        var items = new List<MeterReadingResponse>();
-
-        for (var i = 0; i < Math.Min(pageSize, rows.Count); i++)
+        if (status is not null)
         {
-            var current = rows[i];
-            var previous = i + 1 < rows.Count ? rows[i + 1] : null;   // azalan sırada bir sonraki = zamanca önceki
-
-            items.Add(new MeterReadingResponse(
-                current.Id, current.MeterId, current.ConsumptionPointId, current.Value, current.ReadAt,
-                previous?.Value,
-                previous is null ? null : MeterReading.Consumption(previous.Value, current.Value, multiplier.Value),
-                current.ReadByUserId));
+            query = query.Where(x => x.Status == status);
         }
 
-        return Ok(new MeterReadingPage(items, page, pageSize, total));
+        var total = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderByDescending(x => x.ReadAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return Ok(new MeterReadingPage(items.Select(MeterReadingResponse.From).ToList(), page, pageSize, total));
     }
 }
 

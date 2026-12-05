@@ -10,13 +10,31 @@ using Npgsql;
 
 namespace Kcetas.Meters.Features.Readings;
 
+// Okunduysa:   { "type": "Periodic", "value": 1234.5 }
+// Okunamadıysa: { "unreadableReason": "PremisesLocked", "note": "..." }
 public sealed record RecordReadingRequest(
-    [Range(0, (double)MeterReading.MaxValue)] decimal Value,
+    ReadingType Type = ReadingType.Periodic,
+    ReadingSource Source = ReadingSource.Manual,
+    [Range(0, (double)MeterReading.MaxValue)] decimal? Value = null,
+    UnreadableReason? UnreadableReason = null,
+    [MaxLength(MeterReading.NoteMaxLength)] string? Note = null,
     // Saha cihazındaki okuma anı; verilmezse "şimdi".
-    DateTimeOffset? ReadAt);
+    DateTimeOffset? ReadAt = null) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Value is null == UnreadableReason is null)
+            yield return new("Give either a value or an unreadable reason.", [nameof(Value), nameof(UnreadableReason)]);
 
-// POST /meters/{id}/readings -> takılı sayaçtan okunan endeksi kaydet.
-// Sayaç yoksa 404; takılı değilse 409; endeks önceki okumadan küçükse ya da tarih uygun değilse 400.
+        if (UnreadableReason == Domain.UnreadableReason.Other && string.IsNullOrWhiteSpace(Note))
+            yield return new("A note is required when the reason is Other.", [nameof(Note)]);
+
+        if (UnreadableReason is not null && Type != ReadingType.Periodic)
+            yield return new("Only a periodic reading can be unreadable.", [nameof(Type)]);
+    }
+}
+
+// POST /meters/{id}/readings -> takılı sayaçtan okuma. Anomali varsa "doğrulama bekliyor" olur.
 [ApiController]
 [Route("meters/{id:guid}/readings")]
 [Authorize]
@@ -42,33 +60,57 @@ public class RecordReadingController(MetersDbContext db, TimeProvider clock) : C
             return Conflict("Only an installed meter can be read.");
         }
 
+        if (await db.MeterReadings.AnyAsync(x => x.MeterId == id && x.Status == ReadingStatus.PendingReview, ct))
+        {
+            return Conflict("This meter has a reading pending review. Approve or reject it first.");
+        }
+
         var now = clock.GetUtcNow();
         var readAt = request.ReadAt ?? now;
 
-        var previous = await db.MeterReadings
-            .AsNoTracking()
-            .Where(x => x.MeterId == id)
-            .OrderByDescending(x => x.ReadAt)
-            .FirstOrDefaultAsync(ct);
-
-        // Domain kurallarını burada da kontrol edip anlaşılır 400 dönüyoruz; MeterReading.Create
-        // yine de son savunma hattı olarak aynı kuralları uygular.
         if (readAt > now + MeterReading.ClockTolerance)
             ModelState.AddModelError(nameof(request.ReadAt), "A reading cannot be in the future.");
         else if (readAt < meter.InstalledAt)
             ModelState.AddModelError(nameof(request.ReadAt), "A reading cannot be before the meter was installed.");
-        else if (previous is not null && readAt <= previous.ReadAt)
-            ModelState.AddModelError(nameof(request.ReadAt), $"A reading must be after the previous one ({previous.ReadAt:O}).");
 
-        if (previous is not null && request.Value < previous.Value)
-            ModelState.AddModelError(nameof(request.Value), $"A reading cannot be lower than the previous one ({previous.Value.ToString(CultureInfo.InvariantCulture)}).");
+        MeterReading reading;
 
-        if (!ModelState.IsValid)
+        if (request.UnreadableReason is { } reason)
         {
-            return ValidationProblem(ModelState);
-        }
+            if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var reading = MeterReading.Create(meter, previous, request.Value, readAt, userId, now);
+            reading = MeterReading.RecordUnreadable(meter, request.Source, reason, request.Note, readAt, userId, now);
+        }
+        else
+        {
+            // Son geçerli okumalar (yeniden eskiye): önceki okuma + anomali için ortalama.
+            var recent = await db.MeterReadings
+                .AsNoTracking()
+                .Where(x => x.MeterId == id && x.Value != null
+                            && (x.Status == ReadingStatus.Approved || x.Status == ReadingStatus.Billed))
+                .OrderByDescending(x => x.ReadAt)
+                .Take(ReadingRules.TypicalWindow + 1)
+                .ToListAsync(ct);
+
+            var previous = recent.FirstOrDefault();
+            var hasReadingSinceInstall = previous is not null && previous.ReadAt >= meter.InstalledAt;
+
+            if (previous is not null && readAt <= previous.ReadAt)
+                ModelState.AddModelError(nameof(request.ReadAt), $"A reading must be after the previous one ({previous.ReadAt:O}).");
+
+            if (previous is not null && request.Value < previous.Value)
+                ModelState.AddModelError(nameof(request.Value),
+                    $"A reading cannot be lower than the previous one ({previous.Value!.Value.ToString(CultureInfo.InvariantCulture)}).");
+
+            if (request.Type == ReadingType.Initial && hasReadingSinceInstall)
+                ModelState.AddModelError(nameof(request.Type), "An initial reading is only allowed before any other reading at this installation.");
+
+            if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+            reading = MeterReading.Record(
+                meter, request.Type, request.Source, request.Value!.Value, previous, hasReadingSinceInstall,
+                ReadingRules.TypicalDailyConsumption(recent), request.Note, readAt, userId, now);
+        }
 
         db.MeterReadings.Add(reading);
 
@@ -76,27 +118,12 @@ public class RecordReadingController(MetersDbContext db, TimeProvider clock) : C
         {
             await db.SaveChangesAsync(ct);
         }
-        // Aynı sayaç + aynı an (iki kez gönderilen form gibi) -> (meter_id, read_at) unique index.
+        // Aynı sayaç + aynı an, ya da aynı anda iki "bekleyen" okuma: unique index'ler yakalar.
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return Conflict("This meter already has a reading at that time.");
+            return Conflict("This reading conflicts with another reading of the meter. Reload and try again.");
         }
 
-        var consumption = previous is null ? (decimal?)null : MeterReading.Consumption(previous.Value, reading.Value, meter.Multiplier);
-
-        return Created($"/meters/{id}/readings", new MeterReadingResponse(
-            reading.Id, reading.MeterId, reading.ConsumptionPointId, reading.Value, reading.ReadAt,
-            previous?.Value, consumption, reading.ReadByUserId));
+        return Created($"/meters/{id}/readings/{reading.Id}", MeterReadingResponse.From(reading));
     }
 }
-
-// Consumption: bir önceki okumadan bu yana tüketim (kWh, çarpan dahil). İlk okumada null.
-public sealed record MeterReadingResponse(
-    Guid Id,
-    Guid MeterId,
-    Guid ConsumptionPointId,
-    decimal Value,
-    DateTimeOffset ReadAt,
-    decimal? PreviousValue,
-    decimal? Consumption,
-    Guid ReadByUserId);

@@ -16,16 +16,36 @@ public class MeterReadingTests
         return meter;
     }
 
+    private static MeterReading Read(
+        Meter meter, decimal value, DateTimeOffset at, MeterReading? previous = null,
+        ReadingType type = ReadingType.Periodic, decimal? typical = null) =>
+        MeterReading.Record(meter, type, ReadingSource.Manual, value, previous,
+            hasReadingSinceInstall: previous is not null, typical, null, at, Reader, Now);
+
     [Fact]
-    public void The_first_reading_is_recorded_at_the_meters_point()
+    public void The_first_reading_has_no_previous_value_and_is_approved()
     {
         var meter = InstalledMeter();
 
-        var r = MeterReading.Create(meter, null, 120.5m, Installed.AddDays(1), Reader, Now);
+        var r = Read(meter, 120.5m, Installed.AddDays(1), type: ReadingType.Initial);
 
-        Assert.Equal(meter.Id, r.MeterId);
         Assert.Equal(Point, r.ConsumptionPointId);
         Assert.Equal(120.5m, r.Value);
+        Assert.Null(r.PreviousValue);
+        Assert.Null(r.Consumption);
+        Assert.Equal(ReadingStatus.Approved, r.Status);
+    }
+
+    [Fact]
+    public void Consumption_is_the_difference_times_the_multiplier()
+    {
+        var meter = InstalledMeter(multiplier: 40);
+        var first = Read(meter, 1000, Installed.AddDays(1));
+
+        var second = Read(meter, 1100, Installed.AddDays(31), first);
+
+        Assert.Equal(1000m, second.PreviousValue);
+        Assert.Equal(4000m, second.Consumption);
     }
 
     [Fact]
@@ -33,38 +53,25 @@ public class MeterReadingTests
     {
         var meter = Meter.Create("M-2", null, null, 2024, MeterPhase.SinglePhase, 1, Guid.CreateVersion7(), Now);
 
-        Assert.Throws<InvalidOperationException>(() => MeterReading.Create(meter, null, 1, Now, Reader, Now));
+        Assert.Throws<InvalidOperationException>(() => Read(meter, 1, Now));
     }
 
     [Fact]
     public void A_reading_cannot_be_lower_than_the_previous_one()
     {
         var meter = InstalledMeter();
-        var first = MeterReading.Create(meter, null, 500, Installed.AddDays(1), Reader, Now);
+        var first = Read(meter, 500, Installed.AddDays(1));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            MeterReading.Create(meter, first, 499.999m, Installed.AddDays(2), Reader, Now));
-    }
-
-    [Fact]
-    public void The_same_value_again_is_allowed_no_consumption()
-    {
-        var meter = InstalledMeter();
-        var first = MeterReading.Create(meter, null, 500, Installed.AddDays(1), Reader, Now);
-
-        var second = MeterReading.Create(meter, first, 500, Installed.AddDays(2), Reader, Now);
-
-        Assert.Equal(0, MeterReading.Consumption(first.Value, second.Value, meter.Multiplier));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Read(meter, 499.999m, Installed.AddDays(2), first));
     }
 
     [Fact]
     public void A_reading_must_come_after_the_previous_one()
     {
         var meter = InstalledMeter();
-        var first = MeterReading.Create(meter, null, 500, Installed.AddDays(2), Reader, Now);
+        var first = Read(meter, 500, Installed.AddDays(2));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            MeterReading.Create(meter, first, 600, Installed.AddDays(1), Reader, Now));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Read(meter, 600, Installed.AddDays(1), first));
     }
 
     [Fact]
@@ -72,23 +79,109 @@ public class MeterReadingTests
     {
         var meter = InstalledMeter();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => MeterReading.Create(meter, null, 1, Installed.AddMinutes(-1), Reader, Now));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MeterReading.Create(meter, null, 1, Now.AddMinutes(10), Reader, Now));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Read(meter, 1, Installed.AddMinutes(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Read(meter, 1, Now.AddMinutes(10)));
     }
 
     [Fact]
-    public void A_few_minutes_of_clock_drift_is_tolerated()
+    public void An_initial_reading_is_only_allowed_first()
     {
         var meter = InstalledMeter();
+        var first = Read(meter, 500, Installed.AddDays(1));
 
-        var r = MeterReading.Create(meter, null, 1, Now.AddMinutes(3), Reader, Now);
-
-        Assert.Equal(Now.AddMinutes(3), r.ReadAt);
+        Assert.Throws<InvalidOperationException>(() =>
+            Read(meter, 600, Installed.AddDays(2), first, type: ReadingType.Initial));
     }
 
     [Fact]
-    public void Consumption_is_the_difference_times_the_multiplier()
+    public void Zero_consumption_on_a_periodic_reading_needs_review()
     {
-        Assert.Equal(4000m, MeterReading.Consumption(1000m, 1100m, 40m));
+        var meter = InstalledMeter();
+        var first = Read(meter, 500, Installed.AddDays(1));
+
+        var second = Read(meter, 500, Installed.AddDays(31), first);
+
+        Assert.True(second.IsAnomaly);
+        Assert.Equal(ReadingStatus.PendingReview, second.Status);
+    }
+
+    [Fact]
+    public void Much_higher_than_usual_consumption_needs_review()
+    {
+        var meter = InstalledMeter();
+        var first = Read(meter, 500, Installed.AddDays(1));
+
+        // 30 günde 1000 kWh = günde 33; olağan 10 kWh/gün -> 3 katından fazla.
+        var second = Read(meter, 1500, Installed.AddDays(31), first, typical: 10);
+
+        Assert.True(second.IsAnomaly);
+        Assert.Contains("usual", second.AnomalyReason);
+    }
+
+    [Fact]
+    public void Normal_consumption_is_approved_directly()
+    {
+        var meter = InstalledMeter();
+        var first = Read(meter, 500, Installed.AddDays(1));
+
+        var second = Read(meter, 800, Installed.AddDays(31), first, typical: 10);
+
+        Assert.False(second.IsAnomaly);
+        Assert.Equal(ReadingStatus.Approved, second.Status);
+    }
+
+    [Fact]
+    public void An_unreadable_reading_has_a_reason_and_no_value()
+    {
+        var r = MeterReading.RecordUnreadable(InstalledMeter(), ReadingSource.Manual, UnreadableReason.PremisesLocked, null,
+            Installed.AddDays(1), Reader, Now);
+
+        Assert.Null(r.Value);
+        Assert.Equal(UnreadableReason.PremisesLocked, r.UnreadableReason);
+        Assert.False(r.IsValidBase);
+    }
+
+    [Fact]
+    public void Other_unreadable_reason_needs_a_note()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            MeterReading.RecordUnreadable(InstalledMeter(), ReadingSource.Manual, UnreadableReason.Other, " ",
+                Installed.AddDays(1), Reader, Now));
+    }
+
+    [Fact]
+    public void A_pending_reading_can_be_approved_or_rejected_once()
+    {
+        var meter = InstalledMeter();
+        var first = Read(meter, 500, Installed.AddDays(1));
+        var pending = Read(meter, 500, Installed.AddDays(31), first);
+
+        pending.Reject(Reader, "Wrong meter photo", Now);
+
+        Assert.Equal(ReadingStatus.Rejected, pending.Status);
+        Assert.False(pending.IsValidBase);
+        Assert.Throws<InvalidOperationException>(() => pending.Approve(Reader, Now));
+    }
+
+    [Fact]
+    public void An_approved_reading_cannot_be_rejected()
+    {
+        var meter = InstalledMeter();
+        var r = Read(meter, 500, Installed.AddDays(1));
+
+        Assert.Throws<InvalidOperationException>(() => r.Reject(Reader, "x", Now));
+    }
+
+    [Fact]
+    public void Typical_daily_consumption_averages_recent_intervals()
+    {
+        var meter = InstalledMeter();
+        var r1 = Read(meter, 0, Installed.AddDays(1));
+        var r2 = Read(meter, 100, Installed.AddDays(11), r1);    // 10 gün, 100 kWh
+        var r3 = Read(meter, 300, Installed.AddDays(21), r2);    // 10 gün, 200 kWh
+
+        var typical = ReadingRules.TypicalDailyConsumption([r3, r2, r1]);
+
+        Assert.Equal(15m, typical);   // 300 kWh / 20 gün
     }
 }

@@ -102,6 +102,16 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AnomalyReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("anomaly_reason");
+
+                    b.Property<decimal?>("Consumption")
+                        .HasPrecision(16, 3)
+                        .HasColumnType("numeric(16,3)")
+                        .HasColumnName("consumption");
+
                     b.Property<Guid>("ConsumptionPointId")
                         .HasColumnType("uuid")
                         .HasColumnName("consumption_point_id");
@@ -110,9 +120,23 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<bool>("IsAnomaly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_anomaly");
+
                     b.Property<Guid>("MeterId")
                         .HasColumnType("uuid")
                         .HasColumnName("meter_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal?>("PreviousValue")
+                        .HasPrecision(11, 3)
+                        .HasColumnType("numeric(11,3)")
+                        .HasColumnName("previous_value");
 
                     b.Property<DateTimeOffset>("ReadAt")
                         .HasColumnType("timestamp with time zone")
@@ -122,12 +146,53 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("read_by_user_id");
 
-                    b.Property<decimal>("Value")
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("UnreadableReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("unreadable_reason");
+
+                    b.Property<decimal?>("Value")
                         .HasPrecision(11, 3)
                         .HasColumnType("numeric(11,3)")
                         .HasColumnName("value");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MeterId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_meter_readings_one_pending_per_meter")
+                        .HasFilter("status = 'PendingReview'");
 
                     b.HasIndex("ConsumptionPointId", "ReadAt");
 
@@ -137,6 +202,8 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                     b.ToTable("meter_readings", "meters", t =>
                         {
                             t.HasCheckConstraint("ck_meter_readings_value_not_negative", "value >= 0");
+
+                            t.HasCheckConstraint("ck_meter_readings_value_or_reason", "(value IS NULL) = (unreadable_reason IS NOT NULL)");
                         });
                 });
 

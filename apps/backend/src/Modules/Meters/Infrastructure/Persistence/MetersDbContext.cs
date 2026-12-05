@@ -54,6 +54,8 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.ToTable("meter_readings", table =>
             {
                 table.HasCheckConstraint("ck_meter_readings_value_not_negative", "value >= 0");
+                // Ya endeks vardır ya da okunamama nedeni; ikisi birden / hiçbiri olmaz.
+                table.HasCheckConstraint("ck_meter_readings_value_or_reason", "(value IS NULL) = (unreadable_reason IS NOT NULL)");
             });
 
             entity.HasKey(x => x.Id);
@@ -62,7 +64,20 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.Property(x => x.MeterId).HasColumnName("meter_id");
             entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
             // 8 tam + 3 ondalık hane (99.999.999,999 kWh'ye kadar).
+            entity.Property(x => x.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Source).HasColumnName("source").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Value).HasColumnName("value").HasPrecision(11, 3);
+            entity.Property(x => x.UnreadableReason).HasColumnName("unreadable_reason").HasConversion<string>().HasMaxLength(30);
+            entity.Property(x => x.PreviousValue).HasColumnName("previous_value").HasPrecision(11, 3);
+            // Tüketim = fark * çarpan; çarpan 10.000'e kadar olabildiği için daha geniş.
+            entity.Property(x => x.Consumption).HasColumnName("consumption").HasPrecision(16, 3);
+            entity.Property(x => x.IsAnomaly).HasColumnName("is_anomaly");
+            entity.Property(x => x.AnomalyReason).HasColumnName("anomaly_reason").HasMaxLength(300);
+            entity.Property(x => x.Note).HasColumnName("note").HasMaxLength(MeterReading.NoteMaxLength);
+            entity.Property(x => x.ReviewedByUserId).HasColumnName("reviewed_by_user_id");
+            entity.Property(x => x.ReviewedAt).HasColumnName("reviewed_at");
+            entity.Property(x => x.RejectionReason).HasColumnName("rejection_reason").HasMaxLength(300);
             entity.Property(x => x.ReadAt).HasColumnName("read_at");
             entity.Property(x => x.ReadByUserId).HasColumnName("read_by_user_id");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
@@ -76,6 +91,16 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
 
             // Faturalama "şu noktanın şu dönemdeki okumaları"nı soracak.
             entity.HasIndex(x => new { x.ConsumptionPointId, x.ReadAt });
+
+            // Hesaplanan değer, kolonu yok.
+            entity.Ignore(x => x.IsValidBase);
+
+            // Bir sayaçta aynı anda en fazla bir "doğrulama bekliyor" okuma: o çözülmeden yenisi
+            // alınmaz (yoksa yeni okumanın "önceki"si sonradan reddedilip geçersiz kalabilirdi).
+            entity.HasIndex(x => x.MeterId)
+                .IsUnique()
+                .HasFilter("status = 'PendingReview'")
+                .HasDatabaseName("ix_meter_readings_one_pending_per_meter");
         });
     }
 }
