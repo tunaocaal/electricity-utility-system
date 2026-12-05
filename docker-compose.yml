@@ -1,0 +1,53 @@
+# Kcetas için yerel geliştirme servisleri.
+# Değerler kökteki .env dosyasından okunur (şablonu: .env.example).
+#
+#   docker compose up -d     başlat
+#   docker compose ps        durum (db "healthy" olmalı)
+#   docker compose down      durdur (veri volume'da kalır)
+#   docker compose down -v   durdur ve veriyi SİL
+
+services:
+  # ================= PostgreSQL =================
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      # ":?" -> değer .env'de yoksa compose hata verip durur, boş şifreyle açılmaz.
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB .env dosyasında tanımlı olmalı}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER .env dosyasında tanımlı olmalı}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env dosyasında tanımlı olmalı}
+    ports:
+      # Sadece bu makineden erişilir; ağdaki diğer cihazlar bağlanamaz.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18'den itibaren bağlama yolu /var/lib/postgresql (eskiden .../data).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # Konteyner içinde çalışır; $$ -> compose'un değil kabuğun değişkeni.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ================= pgAdmin =================
+  # Tarayıcıdan: http://localhost:5050
+  # Sunucu eklerken Host = "db" (konteyner adı), localhost DEĞİL.
+  pgadmin:
+    image: dpage/pgadmin4:9
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?PGADMIN_EMAIL .env dosyasında tanımlı olmalı}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?PGADMIN_PASSWORD .env dosyasında tanımlı olmalı}
+    ports:
+      # db gibi sadece bu makineden erişilir.
+      - "127.0.0.1:5050:80"
+    volumes:
+      # Kayıtlı sunucular ve ayarlar konteyner silinince kaybolmasın.
+      - pgadmin-data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  pgadmin-data:
