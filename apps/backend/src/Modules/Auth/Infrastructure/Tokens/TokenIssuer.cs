@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using Kcetas.Auth.Domain;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -13,6 +14,9 @@ public sealed class TokenIssuer
     public const string Issuer = "kcetas-api";     // token'ı kim üretti
     public const string Audience = "kcetas-api";   // token kimin için
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
+
+    // Token'daki claim adları; doğrulama tarafı da bunları kullanır (bkz. AuthModule).
+    public const string RoleClaim = "role";
 
     // HMAC-SHA256 için en az 256 bit (32 bayt) anahtar gerekir.
     public const int MinSecretLength = 32;
@@ -34,7 +38,7 @@ public sealed class TokenIssuer
     // Aynı anahtar token'ı doğrularken de lazım (bkz. AuthModule).
     public static SymmetricSecurityKey CreateKey(string secret) => new(Encoding.UTF8.GetBytes(secret));
 
-    public IssuedToken Issue(Guid userId, string email)
+    public IssuedToken Issue(Guid userId, string email, UserRole role)
     {
         var now = _clock.GetUtcNow();
         var expiresAt = now.Add(Lifetime);
@@ -47,7 +51,9 @@ public sealed class TokenIssuer
             [
                 // "sub" = kullanıcının kimliği: token'ı getiren her istekte buradan okuyacağız.
                 new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
-                new Claim(JwtRegisteredClaimNames.Email, email)
+                new Claim(JwtRegisteredClaimNames.Email, email),
+                // [Authorize(Roles = ...)] bu claim'e bakar.
+                new Claim(RoleClaim, role.ToString())
             ]),
             IssuedAt = now.UtcDateTime,
             NotBefore = now.UtcDateTime,

@@ -25,6 +25,9 @@ public class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbContext(
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.Email).HasColumnName("email").HasMaxLength(User.EmailMaxLength).IsRequired();
             entity.Property(x => x.PasswordHash).HasColumnName("password_hash").IsRequired();
+            // Enum sayı (0, 1) olarak değil adıyla ("Admin", "Staff") saklansın: tabloya bakınca okunur,
+            // enum'a yeni değer eklenince sıra kayması eski kayıtları bozmaz.
+            entity.Property(x => x.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
 
             // Aynı e-postayla iki kullanıcı olamaz.

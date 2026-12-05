@@ -37,7 +37,7 @@ public class LoginController(
             return Unauthorized("Invalid email or password.");
         }
 
-        var token = tokenIssuer.Issue(user.Id, user.Email);
+        var token = tokenIssuer.Issue(user.Id, user.Email, user.Role);
 
         return Ok(new LoginResponse(token.AccessToken, token.ExpiresAt));
     }

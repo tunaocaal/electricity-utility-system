@@ -1,14 +1,17 @@
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Register;
 
-// POST /auth/register -> yeni kullanıcı. 201 Created; e-posta kullanılıyorsa 409.
+// POST /auth/register -> yeni kullanıcı. Sadece Admin çağırabilir (diğerlerine 403, token yoksa 401).
+// 201 Created; e-posta kullanılıyorsa 409.
 [ApiController]
 [Route("auth/register")]
+[Authorize(Roles = nameof(UserRole.Admin))]
 public class RegisterController(
     AuthDbContext db,
     IPasswordHasher<User> passwordHasher,
@@ -29,11 +32,11 @@ public class RegisterController(
         var passwordHash = passwordHasher.HashPassword(null!, request.Password);
 
         // "User" tek başına ControllerBase.User (giriş yapan kişi) demek; bizimkini Domain. ile belirtiyoruz.
-        var user = Domain.User.Create(email, passwordHash, clock.GetUtcNow());
+        var user = Domain.User.Create(email, passwordHash, request.Role, clock.GetUtcNow());
 
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
 
-        return Created($"/users/{user.Id}", new UserResponse(user.Id, user.Email, user.CreatedAt));
+        return Created($"/users/{user.Id}", new UserResponse(user.Id, user.Email, user.Role, user.CreatedAt));
     }
 }

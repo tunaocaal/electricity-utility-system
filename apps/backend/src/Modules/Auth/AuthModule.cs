@@ -1,4 +1,5 @@
 using Kcetas.Auth.Domain;
+using Kcetas.Auth.Infrastructure;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Kcetas.Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Kcetas.Auth;
@@ -52,12 +54,18 @@ public static class AuthModule
                     ValidIssuer = TokenIssuer.Issuer,
                     ValidAudience = TokenIssuer.Audience,
                     IssuerSigningKey = TokenIssuer.CreateKey(jwtSecret),
+                    // User.IsInRole / [Authorize(Roles=...)] hangi claim'e baksın; User.Identity.Name hangisi.
+                    RoleClaimType = TokenIssuer.RoleClaim,
+                    NameClaimType = JwtRegisteredClaimNames.Sub,
                     // Varsayılan 5 dk tolerans; süresi biten token 30 sn sonra reddedilsin.
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };
             });
 
         services.AddAuthorization();
+
+        // İlk admin: ADMIN_EMAIL + ADMIN_PASSWORD .env'de varsa uygulama açılırken oluşturulur.
+        services.AddHostedService<AdminBootstrapper>();
 
         return mvc;
     }

@@ -25,7 +25,7 @@ public class MeController(AuthDbContext db) : ControllerBase
 
         var user = await db.Users
             .Where(x => x.Id == userId)
-            .Select(x => new UserResponse(x.Id, x.Email, x.CreatedAt))
+            .Select(x => new UserResponse(x.Id, x.Email, x.Role, x.CreatedAt))
             .FirstOrDefaultAsync(ct);
 
         // Token geçerli ama kullanıcı bu arada silinmiş olabilir.

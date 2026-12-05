@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DotNetEnv;
 using Kcetas.Auth;
 using Kcetas.Locations;
@@ -15,6 +16,8 @@ var connectionString = PostgresConnectionString.FromConfiguration(builder.Config
 
 builder.Services
     .AddControllers()
+    // Enum'lar JSON'da sayı değil adıyla: "role": "Admin" (0 değil).
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .AddAuthModule(builder.Configuration, connectionString)
     .AddLocationsModule(connectionString);
 
