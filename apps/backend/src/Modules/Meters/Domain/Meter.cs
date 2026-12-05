@@ -21,6 +21,11 @@ public sealed class Meter
 
     public MeterStatus Status { get; private set; }
 
+    // Takılı olduğu tüketim noktası (Subscriptions modülü). Sadece Status = Installed iken dolu.
+    // Başka modülün tablosu: yabancı anahtar yok, sadece Id.
+    public Guid? ConsumptionPointId { get; private set; }
+    public DateTimeOffset? InstalledAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     // Kaydı oluşturan kullanıcı (Auth modülündeki User.Id). Başka modülün tablosu olduğu için
@@ -90,5 +95,37 @@ public sealed class Meter
         value = value.Trim();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Length, maxLength, paramName);
         return value;
+    }
+
+    // Depodaki sayacı bir tüketim noktasına tak. Kural burada: sadece depodaki sayaç takılır.
+    public void Install(Guid consumptionPointId, DateTimeOffset now)
+    {
+        if (consumptionPointId == Guid.Empty)
+        {
+            throw new ArgumentException("Consumption point is required.", nameof(consumptionPointId));
+        }
+
+        if (Status != MeterStatus.InStock)
+        {
+            throw new InvalidOperationException($"Only a meter in stock can be installed (status: {Status}).");
+        }
+
+        Status = MeterStatus.Installed;
+        ConsumptionPointId = consumptionPointId;
+        InstalledAt = now;
+    }
+
+    // Takılı sayacı sök. Sökülen sayaç depoya değil "Removed" durumuna geçer
+    // (test/kontrol edilmeden yeniden takılmasın).
+    public void Remove()
+    {
+        if (Status != MeterStatus.Installed)
+        {
+            throw new InvalidOperationException($"Only an installed meter can be removed (status: {Status}).");
+        }
+
+        Status = MeterStatus.Removed;
+        ConsumptionPointId = null;
+        InstalledAt = null;
     }
 }

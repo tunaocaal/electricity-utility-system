@@ -1,4 +1,6 @@
+using Kcetas.Meters.Contracts;
 using Kcetas.Meters.Infrastructure.Persistence;
+using Kcetas.Meters.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -15,6 +17,9 @@ public static class MetersModule
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", MetersDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);
+
+        // Diğer modüllerin sayaç takma/sökme için kullandığı arayüz (bkz. Contracts/IMeterInstallations).
+        mvc.Services.AddScoped<IMeterInstallations, MeterInstallations>();
 
         return mvc;
     }

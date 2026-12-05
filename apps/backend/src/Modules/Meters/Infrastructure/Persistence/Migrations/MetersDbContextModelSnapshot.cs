@@ -34,6 +34,10 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("brand");
 
+                    b.Property<Guid?>("ConsumptionPointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consumption_point_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -41,6 +45,10 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset?>("InstalledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("installed_at");
 
                     b.Property<int>("ManufactureYear")
                         .HasColumnType("integer")
@@ -75,6 +83,10 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnName("status");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConsumptionPointId")
+                        .IsUnique()
+                        .HasFilter("consumption_point_id IS NOT NULL");
 
                     b.HasIndex("SerialNumber")
                         .IsUnique();

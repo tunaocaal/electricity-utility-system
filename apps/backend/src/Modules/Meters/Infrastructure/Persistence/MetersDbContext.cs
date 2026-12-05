@@ -30,6 +30,8 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             // decimal için hassasiyet: toplam 10 basamak, 4'ü virgülden sonra (örn. 120.0000).
             entity.Property(x => x.Multiplier).HasColumnName("multiplier").HasPrecision(10, 4);
             entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
+            entity.Property(x => x.InstalledAt).HasColumnName("installed_at");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
 
@@ -37,6 +39,13 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
 
             // Listeyi duruma göre filtreleyeceğiz (?status=InStock).
             entity.HasIndex(x => x.Status);
+
+            // Bir tüketim noktasında aynı anda en fazla BİR takılı sayaç. Kısmi (filtered) unique index:
+            // sadece consumption_point_id dolu satırlara bakar. Aynı anda gelen iki "tak" isteğinden
+            // ikisi de kod kontrolünü geçse bile veritabanı ikincisini reddeder.
+            entity.HasIndex(x => x.ConsumptionPointId)
+                .IsUnique()
+                .HasFilter("consumption_point_id IS NOT NULL");
         });
     }
 }
