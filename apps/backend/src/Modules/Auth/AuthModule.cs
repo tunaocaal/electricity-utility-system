@@ -1,4 +1,5 @@
 using Kcetas.Auth.Domain;
+using Kcetas.Auth.Features;
 using Kcetas.Auth.Infrastructure;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Kcetas.Auth.Infrastructure.Tokens;
@@ -38,6 +39,10 @@ public static class AuthModule
             ?? throw new InvalidOperationException("JWT_SECRET is missing.");
 
         services.AddSingleton(sp => new TokenIssuer(jwtSecret, sp.GetRequiredService<TimeProvider>()));
+
+        // Access + refresh token çiftini veren yardımcı (login ve refresh kullanır). DbContext'i
+        // kullandığı için scoped: her istekte yeni.
+        services.AddScoped<Sessions>();
 
         // Gelen isteklerdeki "Authorization: Bearer <token>" başlığını doğrula.
         // TokenIssuer'ın ürettiği token'larla aynı anahtar, issuer ve audience.

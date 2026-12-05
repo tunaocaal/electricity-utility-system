@@ -13,7 +13,8 @@ public sealed class TokenIssuer
 {
     public const string Issuer = "kcetas-api";     // token'ı kim üretti
     public const string Audience = "kcetas-api";   // token kimin için
-    public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
+    // Kısa: çalınırsa zarar süresi sınırlı. Süresi bitince istemci refresh token ile yenisini alır.
+    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
     // Token'daki claim adları; doğrulama tarafı da bunları kullanır (bkz. AuthModule).
     public const string RoleClaim = "role";

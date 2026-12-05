@@ -11,6 +11,3 @@ public sealed record LoginRequest(
 
     [Required, MaxLength(PasswordRules.MaxLength)]
     string Password);
-
-// Başarılı girişin cevabı: istemci sonraki isteklerde "Authorization: Bearer <accessToken>" gönderir.
-public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt);

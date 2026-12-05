@@ -1,19 +1,18 @@
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Infrastructure.Persistence;
-using Kcetas.Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Login;
 
-// POST /auth/login -> e-posta + şifre doğruysa 200 ve JWT; değilse 401.
+// POST /auth/login -> e-posta + şifre doğruysa 200 ve token çifti (access + refresh); değilse 401.
 [ApiController]
 [Route("auth/login")]
 public class LoginController(
     AuthDbContext db,
     IPasswordHasher<User> passwordHasher,
-    TokenIssuer tokenIssuer) : ControllerBase
+    Sessions sessions) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
@@ -37,8 +36,9 @@ public class LoginController(
             return Unauthorized("Invalid email or password.");
         }
 
-        var token = tokenIssuer.Issue(user.Id, user.Email, user.Role);
+        var response = sessions.Start(user);
+        await db.SaveChangesAsync(ct);
 
-        return Ok(new LoginResponse(token.AccessToken, token.ExpiresAt));
+        return Ok(response);
     }
 }
