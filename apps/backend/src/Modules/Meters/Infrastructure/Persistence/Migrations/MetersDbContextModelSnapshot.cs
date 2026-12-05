@@ -95,6 +95,59 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
 
                     b.ToTable("meters", "meters");
                 });
+
+            modelBuilder.Entity("Kcetas.Meters.Domain.MeterReading", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConsumptionPointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consumption_point_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("MeterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meter_id");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<Guid>("ReadByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("read_by_user_id");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(11, 3)
+                        .HasColumnType("numeric(11,3)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumptionPointId", "ReadAt");
+
+                    b.HasIndex("MeterId", "ReadAt")
+                        .IsUnique();
+
+                    b.ToTable("meter_readings", "meters", t =>
+                        {
+                            t.HasCheckConstraint("ck_meter_readings_value_not_negative", "value >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kcetas.Meters.Domain.MeterReading", b =>
+                {
+                    b.HasOne("Kcetas.Meters.Domain.Meter", null)
+                        .WithMany()
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -8,6 +8,7 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
     public const string Schema = "meters";
 
     public DbSet<Meter> Meters => Set<Meter>();
+    public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -46,6 +47,35 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.HasIndex(x => x.ConsumptionPointId)
                 .IsUnique()
                 .HasFilter("consumption_point_id IS NOT NULL");
+        });
+
+        modelBuilder.Entity<MeterReading>(entity =>
+        {
+            entity.ToTable("meter_readings", table =>
+            {
+                table.HasCheckConstraint("ck_meter_readings_value_not_negative", "value >= 0");
+            });
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.MeterId).HasColumnName("meter_id");
+            entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
+            // 8 tam + 3 ondalık hane (99.999.999,999 kWh'ye kadar).
+            entity.Property(x => x.Value).HasColumnName("value").HasPrecision(11, 3);
+            entity.Property(x => x.ReadAt).HasColumnName("read_at");
+            entity.Property(x => x.ReadByUserId).HasColumnName("read_by_user_id");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+
+            // Aynı modül: okumalar sayaca gerçek yabancı anahtarla bağlı.
+            entity.HasOne<Meter>().WithMany().HasForeignKey(x => x.MeterId).OnDelete(DeleteBehavior.Restrict);
+
+            // "Bu sayacın son okuması" sorgusu (meter_id = ? ORDER BY read_at DESC LIMIT 1) bu index'le hızlı.
+            // Unique: aynı sayaç aynı anda iki kez okunmuş olamaz.
+            entity.HasIndex(x => new { x.MeterId, x.ReadAt }).IsUnique();
+
+            // Faturalama "şu noktanın şu dönemdeki okumaları"nı soracak.
+            entity.HasIndex(x => new { x.ConsumptionPointId, x.ReadAt });
         });
     }
 }
