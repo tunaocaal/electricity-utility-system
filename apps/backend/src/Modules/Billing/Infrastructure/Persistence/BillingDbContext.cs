@@ -14,6 +14,7 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<ServiceCharge> ServiceCharges => Set<ServiceCharge>();
+    public DbSet<InvoicePrint> InvoicePrints => Set<InvoicePrint>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -206,6 +207,28 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
 
             entity.HasIndex(x => x.SourceWorkOrderId).IsUnique();
             entity.HasIndex(x => new { x.SubscriptionId, x.BilledInvoiceId });
+        });
+
+        modelBuilder.Entity<InvoicePrint>(entity =>
+        {
+            entity.ToTable("invoice_prints");
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            entity.Property(x => x.CopyNumber).HasColumnName("copy_number");
+            entity.Property(x => x.Format).HasColumnName("format").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.DeliveryChannel).HasColumnName("delivery_channel").HasConversion<string>().HasMaxLength(30);
+            entity.Property(x => x.DeviceId).HasColumnName("device_id").HasMaxLength(InvoicePrint.DeviceIdMaxLength);
+            entity.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(InvoicePrint.ReasonMaxLength);
+            entity.Property(x => x.PrintedAt).HasColumnName("printed_at");
+            entity.Property(x => x.RecordedAt).HasColumnName("recorded_at");
+            entity.Property(x => x.PrintedByUserId).HasColumnName("printed_by_user_id");
+
+            // Aynı faturanın aynı nüsha numarası iki kez olmasın (aynı anda iki çıktı).
+            entity.HasIndex(x => new { x.InvoiceId, x.CopyNumber }).IsUnique();
+
+            entity.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
