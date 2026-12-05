@@ -1,3 +1,4 @@
+using Kcetas.Documents.Contracts;
 using Kcetas.Meters.Contracts;
 using Kcetas.Meters.Features.Readings;
 using Kcetas.Meters.Infrastructure.Persistence;
@@ -25,6 +26,7 @@ public static class MetersModule
         mvc.Services.AddScoped<IMeterInstallations, MeterInstallations>();
         mvc.Services.AddScoped<IMeterReadings, MeterReadings>();
         mvc.Services.AddScoped<IMeterOperations, MeterOperations>();
+        mvc.Services.AddScoped<IDocumentOwner, MeterReadingDocumentOwner>();
         mvc.Services.AddScoped<ReadingRecorder>();
 
         return mvc;

@@ -17,6 +17,11 @@
     <Project Path="src/Modules/Billing/Kcetas.Billing.csproj" />
     <Project Path="src/Modules/Billing/Test/Kcetas.Billing.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Documents/">
+    <Project Path="src/Modules/Documents/Contracts/Kcetas.Documents.Contracts.csproj" />
+    <Project Path="src/Modules/Documents/Kcetas.Documents.csproj" />
+    <Project Path="src/Modules/Documents/Test/Kcetas.Documents.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Locations/">
     <Project Path="src/Modules/Locations/Contracts/Kcetas.Locations.Contracts.csproj" />
     <Project Path="src/Modules/Locations/Kcetas.Locations.csproj" />

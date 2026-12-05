@@ -153,6 +153,10 @@ public sealed class WorkOrder
 
     // Sonucu doğrula (tamamlamadan önce, Meters'a gitmeden): eksik alan varsa hata listesi.
     // Gereksinim 5.2.3 / SAH-REQ-03: tipe göre zorunlu alanlar.
+    // Sayaçla ya da enerjiyle fiziksel işlem: gereksinimde fotoğraf alanı olan iş emirleri.
+    public static bool NeedsPhoto(WorkOrderType type) =>
+        type is WorkOrderType.MeterInstallation or WorkOrderType.MeterReplacement or WorkOrderType.MeterRemoval or WorkOrderType.Disconnection;
+
     public IReadOnlyList<(string Field, string Error)> ValidateResult(WorkOrderResult r)
     {
         var errors = new List<(string, string)>();

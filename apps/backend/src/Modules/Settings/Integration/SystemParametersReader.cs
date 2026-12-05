@@ -24,6 +24,7 @@ internal sealed class SystemParametersReader(SettingsDbContext db) : ISystemPara
             DisconnectionWaitBusinessDays: (int)Value(ParameterKeys.DisconnectionWaitBusinessDays),
             ReconnectionFee: Value(ParameterKeys.ReconnectionFee),
             HighConsumptionFactor: Value(ParameterKeys.HighConsumptionFactor),
-            OutboxMaxAttempts: (int)Value(ParameterKeys.OutboxMaxAttempts));
+            OutboxMaxAttempts: (int)Value(ParameterKeys.OutboxMaxAttempts),
+            RequireFieldPhoto: Value(ParameterKeys.RequireFieldPhoto) == 1);
     }
 }

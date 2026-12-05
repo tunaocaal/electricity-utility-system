@@ -1,3 +1,4 @@
+using Kcetas.Documents.Contracts;
 using Kcetas.WorkOrders.Contracts;
 using Kcetas.WorkOrders.Infrastructure.Persistence;
 using Kcetas.WorkOrders.Integration;
@@ -25,6 +26,7 @@ public static class WorkOrdersModule
         mvc.Services.AddScoped<WorkOrderRequests>();
         mvc.Services.AddScoped<IWorkOrderRequests>(sp => sp.GetRequiredService<WorkOrderRequests>());
         mvc.Services.AddScoped<IOpenWorkOrders>(sp => sp.GetRequiredService<WorkOrderRequests>());
+        mvc.Services.AddScoped<IDocumentOwner, WorkOrderDocumentOwner>();
 
         return mvc;
     }

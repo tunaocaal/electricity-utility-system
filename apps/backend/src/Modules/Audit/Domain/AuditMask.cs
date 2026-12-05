@@ -12,8 +12,8 @@ public static class AuditMask
     // Kişisel veri (gereksinim 7.2).
     private static readonly HashSet<string> Personal = ["NationalId", "TaxNumber", "Phone", "Email", "MailingAddress"];
 
-    // Hiç yazılmayanlar: büyük ve zaten başka yerde duran içerik (outbox belgesi).
-    private static readonly HashSet<string> Skipped = ["Payload"];
+    // Hiç yazılmayanlar: büyük ve zaten başka yerde duran içerik (outbox belgesi, yüklenen dosya, fiş metni).
+    private static readonly HashSet<string> Skipped = ["Payload", "Content"];
 
     public static bool IsSkipped(string property) => Skipped.Contains(property);
 

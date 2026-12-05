@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Auth.Contracts;
 using Kcetas.Billing.Contracts;
+using Kcetas.Documents.Contracts;
+using Kcetas.Settings.Contracts;
 using Kcetas.Subscriptions.Contracts;
 using Kcetas.Meters.Contracts;
 using Kcetas.WorkOrders.Domain;
@@ -42,6 +44,8 @@ public class WorkOrderActionsController(
     ISubscriptionPower power,
     IServiceCharges charges,
     IClosingInvoices closingInvoices,
+    IDocuments documents,
+    ISystemParameters parameters,
     TimeProvider clock) : ControllerBase
 {
     [HttpPost("assign")]
@@ -107,6 +111,13 @@ public class WorkOrderActionsController(
         foreach (var (field, error) in workOrder.ValidateResult(result))
         {
             ModelState.AddModelError(field, error);
+        }
+
+        // Gereksinim 5.x: bağlama, değişim, sökme ve kesmede saha fotoğrafı (parametreyle açılır).
+        if (WorkOrder.NeedsPhoto(workOrder.Type) && (await parameters.GetAsync(ct)).RequireFieldPhoto
+            && await documents.CountAsync(DocumentOwnerType.WorkOrder, workOrder.Id, [DocumentKind.MeterPhoto], ct) == 0)
+        {
+            ModelState.AddModelError("Photo", "Upload a photo (POST /documents, kind MeterPhoto) before completing this work order.");
         }
 
         if (!ModelState.IsValid)

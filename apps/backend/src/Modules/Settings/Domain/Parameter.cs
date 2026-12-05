@@ -12,6 +12,7 @@ public static class ParameterKeys
     public const string ReconnectionFee = "billing.reconnection_fee";
     public const string HighConsumptionFactor = "readings.high_consumption_factor";
     public const string OutboxMaxAttempts = "integration.outbox_max_attempts";
+    public const string RequireFieldPhoto = "workorders.require_photo";
 
     public static readonly IReadOnlyList<ParameterDefinition> All =
     [
@@ -19,7 +20,8 @@ public static class ParameterKeys
         new(DisconnectionWaitBusinessDays, 5, 1, 30, true, "Business days to wait after the disconnection warning."),
         new(ReconnectionFee, 250, 0, 100_000, false, "Disconnection-reconnection fee (TRY, excluding VAT). Simulation value."),
         new(HighConsumptionFactor, 3, 1.1m, 20, false, "A reading is an anomaly when daily consumption exceeds this multiple of the usual."),
-        new(OutboxMaxAttempts, 5, 1, 20, true, "How many times an integration message is attempted before manual intervention.")
+        new(OutboxMaxAttempts, 5, 1, 20, true, "How many times an integration message is attempted before manual intervention."),
+        new(RequireFieldPhoto, 0, 0, 1, true, "1: installation, replacement, removal and disconnection work orders need a photo before completion.")
     ];
 
     public static ParameterDefinition? Find(string key) => All.FirstOrDefault(x => x.Key == key);

@@ -22,6 +22,7 @@
     <ProjectReference Include="..\WorkOrders\Contracts\Kcetas.WorkOrders.Contracts.csproj" />
     <ProjectReference Include="..\Billing\Contracts\Kcetas.Billing.Contracts.csproj" />
     <ProjectReference Include="Contracts\Kcetas.Subscriptions.Contracts.csproj" />
+    <ProjectReference Include="..\Documents\Contracts\Kcetas.Documents.Contracts.csproj" />
   </ItemGroup>
 
   <!-- Tests and Contracts are separate projects -->

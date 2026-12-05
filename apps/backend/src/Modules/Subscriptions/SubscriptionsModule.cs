@@ -1,3 +1,4 @@
+using Kcetas.Documents.Contracts;
 using Kcetas.Subscriptions.Contracts;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
 using Kcetas.Subscriptions.Integration;
@@ -28,6 +29,8 @@ public static class SubscriptionsModule
         mvc.Services.AddScoped<ISubscriptionsForBilling, SubscriptionsForBilling>();
         mvc.Services.AddScoped<ISubscriberContacts, SubscriberContacts>();
         mvc.Services.AddScoped<ISubscriptionPower, SubscriptionPower>();
+        mvc.Services.AddScoped<IDocumentOwner, SubscriberDocumentOwner>();
+        mvc.Services.AddScoped<IDocumentOwner, SubscriptionDocumentOwner>();
 
         return mvc;
     }

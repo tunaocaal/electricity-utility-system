@@ -72,6 +72,11 @@ namespace Kcetas.Settings.Infrastructure.Persistence.Migrations
                         {
                             Key = "integration.outbox_max_attempts",
                             Value = 5m
+                        },
+                        new
+                        {
+                            Key = "workorders.require_photo",
+                            Value = 0m
                         });
                 });
 #pragma warning restore 612, 618
