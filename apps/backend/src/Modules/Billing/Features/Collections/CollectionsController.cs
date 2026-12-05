@@ -29,6 +29,8 @@ public sealed record PaymentResponse(Guid Id, Guid InvoiceId, decimal Amount, Pa
 [Authorize]
 public class CollectionsController(BillingDbContext db, IDebts debts, INotifier notifier, TimeProvider clock) : ControllerBase
 {
+    private static readonly CultureInfo TurkishCulture = CultureInfo.GetCultureInfo("tr-TR");
+
     [HttpPost("invoices/{id:guid}/payments")]
     public async Task<IActionResult> RecordPayment(Guid id, RecordPaymentRequest request, CancellationToken ct)
     {
@@ -104,7 +106,8 @@ public class CollectionsController(BillingDbContext db, IDebts debts, INotifier 
         foreach (var invoice in overdue)
         {
             var allowedFrom = BillingRules.AddBusinessDays(today, BillingRules.DisconnectionWaitBusinessDays);
-            var message = string.Create(CultureInfo.InvariantCulture,
+            // Aboneye giden Türkçe metin Türkçe biçimde ("499,96 TL"); API'nin İngilizce hata mesajları ise kültürden bağımsız.
+            var message = string.Create(TurkishCulture,
                 $"{invoice.Number} numaralı, {invoice.Remaining:0.00} TL tutarlı faturanızın son ödeme tarihi ({invoice.DueDate:dd.MM.yyyy}) geçmiştir. " +
                 $"{allowedFrom:dd.MM.yyyy} tarihine kadar ödenmezse elektriğiniz kesilebilir.");
 
