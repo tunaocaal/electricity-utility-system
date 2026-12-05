@@ -94,6 +94,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.Property(x => x.MailingAddress).HasColumnName("mailing_address").HasMaxLength(Subscriber.MailingAddressMaxLength);
             entity.Property(x => x.SmsConsent).HasColumnName("sms_consent");
             entity.Property(x => x.EmailConsent).HasColumnName("email_consent");
+            entity.Property(x => x.IsSynthetic).HasColumnName("is_synthetic");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
 

@@ -11,7 +11,7 @@ namespace Kcetas.Subscriptions.Features.CreateSubscriber;
 [ApiController]
 [Route("subscribers")]
 [Authorize]
-public class CreateSubscriberController(SubscriptionsDbContext db, TimeProvider clock) : ControllerBase
+public class CreateSubscriberController(SubscriptionsDbContext db, DataMode dataMode, TimeProvider clock) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Create(CreateSubscriberRequest request, CancellationToken ct)
@@ -19,6 +19,15 @@ public class CreateSubscriberController(SubscriptionsDbContext db, TimeProvider 
         if (User.GetUserId() is not { } userId)
         {
             return Unauthorized();
+        }
+
+        // GUV-REQ-03: demo ortamında gerçek kişisel veri girilmesin. Kişinin TCKN'sinin gerçek olup olmadığını
+        // sistem bilemez; bu yüzden giren kişiden açık onay istenir ve kayıt "sentetik" diye işaretlenir.
+        if (dataMode.IsDemo && !request.SyntheticDataConfirmed)
+        {
+            ModelState.AddModelError(nameof(request.SyntheticDataConfirmed),
+                "This is a demo environment: do not enter real personal data. Confirm that the data is synthetic (syntheticDataConfirmed: true).");
+            return ValidationProblem(ModelState);
         }
 
         var now = clock.GetUtcNow();
@@ -47,6 +56,11 @@ public class CreateSubscriberController(SubscriptionsDbContext db, TimeProvider 
 
             subscriber = Subscriber.CreateCorporate(
                 request.CompanyName!, taxNumber, request.ToContact(), userId, now);
+        }
+
+        if (dataMode.IsDemo)
+        {
+            subscriber.MarkSynthetic();
         }
 
         db.Subscribers.Add(subscriber);

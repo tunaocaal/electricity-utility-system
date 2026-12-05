@@ -27,7 +27,7 @@ builder.Services
     .AddAuthModule(builder.Configuration, connectionString)
     .AddLocationsModule(connectionString)
     .AddMetersModule(connectionString)
-    .AddSubscriptionsModule(connectionString)
+    .AddSubscriptionsModule(builder.Configuration, connectionString)
     .AddWorkOrdersModule(connectionString)
     .AddBillingModule(connectionString)
     .AddNotificationsModule(connectionString)
@@ -56,6 +56,17 @@ builder.Services.AddOpenApi(options =>
 });
 
 var app = builder.Build();
+
+// GUV-REQ-03: demo ortamında her cevapta açık uyarı (istemciler / ekranlar bunu gösterebilir).
+if (!string.Equals(builder.Configuration["KCETAS_DATA_MODE"], "Production", StringComparison.OrdinalIgnoreCase))
+{
+    app.Use((context, next) =>
+    {
+        context.Response.Headers["X-Data-Mode"] = "Demo";
+        context.Response.Headers["X-Data-Warning"] = "Demo environment: do not enter real personal data.";
+        return next(context);
+    });
+}
 
 // Sadece geliştirmede: API dokümanı (/openapi/v1.json) ve onu okuyan arayüz (/scalar).
 if (app.Environment.IsDevelopment())

@@ -49,6 +49,11 @@ public sealed class Subscriber
     public bool SmsConsent { get; private set; }
     public bool EmailConsent { get; private set; }
 
+    // GUV-REQ-03: demo ortamında girilen kayıt, giren kişinin "sentetik veridir" onayıyla işaretlenir.
+    public bool IsSynthetic { get; private set; }
+
+    public void MarkSynthetic() => IsSynthetic = true;
+
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid CreatedByUserId { get; private set; }
 

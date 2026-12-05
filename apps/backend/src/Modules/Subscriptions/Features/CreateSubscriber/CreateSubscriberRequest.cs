@@ -21,7 +21,9 @@ public sealed record CreateSubscriberRequest(
     [EmailAddress, MaxLength(Subscriber.EmailMaxLength)] string? Email,
     [MaxLength(Subscriber.MailingAddressMaxLength)] string? MailingAddress,
     bool SmsConsent = false,
-    bool EmailConsent = false) : IValidatableObject
+    bool EmailConsent = false,
+    // GUV-REQ-03: demo ortamında zorunlu onay ("girdiğim veri gerçek bir kişiye ait değildir").
+    bool SyntheticDataConfirmed = false) : IValidatableObject
 {
     public Contact ToContact() => new(Phone, Email, MailingAddress, SmsConsent, EmailConsent);
 
