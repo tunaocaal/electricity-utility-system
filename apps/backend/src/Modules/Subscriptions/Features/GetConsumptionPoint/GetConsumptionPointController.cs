@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.GetConsumptionPoint;
 
-// GET /consumption-points/{id} -> tek tüketim noktası; yoksa 404.
+// GET /consumption-points/{id} -> a single consumption point; 404 if not found.
 [ApiController]
 [Route("consumption-points")]
 [Authorize]

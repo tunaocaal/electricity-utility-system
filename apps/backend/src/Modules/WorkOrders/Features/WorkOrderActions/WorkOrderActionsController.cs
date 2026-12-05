@@ -28,12 +28,12 @@ public sealed record CompleteWorkOrderRequest(
     public WorkOrderResult ToResult() => new(NewMeterId, SealNumber, InitialReading, FinalReading, ReportNumber, Note);
 }
 
-// İş emri adımları:
-//   POST /work-orders/{id}/assign    { userId }  -> ata (Admin, saha amiri)
-//   POST /work-orders/{id}/start                -> sahaya çıktım (atanan kişi)
-//   POST /work-orders/{id}/complete  { sonuç }   -> tamamla; sonuç Meters'a işlenir (atanan kişi)
-//   POST /work-orders/{id}/fail      { reason }  -> yapılamadı (atanan kişi)
-//   POST /work-orders/{id}/cancel    { reason }  -> iptal (Admin, saha amiri)
+// Work order steps:
+//   POST /work-orders/{id}/assign    { userId }  -> assign (Admin, field supervisor)
+//   POST /work-orders/{id}/start                -> I am in the field (the assignee)
+//   POST /work-orders/{id}/complete  { result }  -> complete; the result is applied to Meters (the assignee)
+//   POST /work-orders/{id}/fail      { reason }  -> could not be done (the assignee)
+//   POST /work-orders/{id}/cancel    { reason }  -> cancel (Admin, field supervisor)
 [ApiController]
 [Route("work-orders/{id:guid}")]
 [Authorize]
@@ -61,7 +61,7 @@ public class WorkOrderActionsController(
         return await Act(id, (w, _, now) => w.Assign(request.UserId!.Value, now), ct);
     }
 
-    // SAH-07: korumalı abonedeki kesmeyi saha amiri onaylar.
+    // SAH-07: the field supervisor approves the disconnection of a protected subscriber.
     [HttpPost("approve")]
     [Authorize(Policy = AuthPolicies.ManageWorkOrders)]
     public Task<IActionResult> Approve(Guid id, CancellationToken ct) =>
@@ -105,7 +105,7 @@ public class WorkOrderActionsController(
             return Forbid();
         }
 
-        // 1) Tipe göre zorunlu alanlar (SAH-REQ-03).
+        // 1) Required fields by type (SAH-REQ-03).
         var result = request.ToResult();
 
         foreach (var (field, error) in workOrder.ValidateResult(result))
@@ -113,7 +113,7 @@ public class WorkOrderActionsController(
             ModelState.AddModelError(field, error);
         }
 
-        // Gereksinim 5.x: bağlama, değişim, sökme ve kesmede saha fotoğrafı (parametreyle açılır).
+        // Requirement 5.x: a field photo for installation, replacement, removal and disconnection (enabled by a parameter).
         if (WorkOrder.NeedsPhoto(workOrder.Type) && (await parameters.GetAsync(ct)).RequireFieldPhoto
             && await documents.CountAsync(DocumentOwnerType.WorkOrder, workOrder.Id, [DocumentKind.MeterPhoto], ct) == 0)
         {
@@ -125,13 +125,13 @@ public class WorkOrderActionsController(
             return ValidationProblem(ModelState);
         }
 
-        // 2) Sonucu Meters'a işle (Meters içinde tek transaction, iş emri Id'siyle idempotent).
+        // 2) Apply the result to Meters (one transaction inside Meters, idempotent by work order Id).
         var now = clock.GetUtcNow();
         var outcome = await ApplyToMeters(workOrder, result, userId, now, ct);
 
         if (!outcome.Succeeded)
         {
-            // İş emri "sahada" kalır: personel bilgiyi düzeltip tekrar dener ya da "başarısız" der.
+            // The work order stays "in the field": the staff member fixes the data and tries again or marks it "failed".
             return outcome.Status switch
             {
                 MeterOperationStatus.MeterNotFound => ValidationProblemFor(nameof(request.NewMeterId), "Meter not found."),
@@ -140,8 +140,8 @@ public class WorkOrderActionsController(
             };
         }
 
-        // 3) İş emrini kapat. Bu kayıt patlarsa (bağlantı koptu vs.) tekrar denemek güvenli:
-        //    Meters aynı iş emrini ikinci kez görünce AlreadyApplied der, hiçbir şeyi iki kez yapmaz.
+        // 3) Close the work order. If this save fails (connection dropped etc.) retrying is safe:
+        //    when Meters sees the same work order a second time it says AlreadyApplied and does nothing twice.
         workOrder.Complete(result, userId, now);
         await db.SaveChangesAsync(ct);
 
@@ -170,8 +170,9 @@ public class WorkOrderActionsController(
             _ => throw new InvalidOperationException($"Unknown work order type {w.Type}.")
         };
 
-    // Kesme: kesme endeksi + mühür (Meters) -> sözleşme askıya (Subscriptions). Her adım idempotent;
-    // biri patlarsa iş emri "sahada" kalır, tekrar "tamamla" demek güvenli.
+    // Disconnection: disconnection index + seal (Meters) -> suspend the contract (Subscriptions).
+    // Every step is idempotent; if one fails the work order stays "in the field" and completing
+    // again is safe.
     private async Task<MeterOperationResult> Disconnect(WorkOrder w, WorkOrderResult r, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
         var reading = await meters.RecordDisconnectionAsync(
@@ -183,7 +184,7 @@ public class WorkOrderActionsController(
         return reading;
     }
 
-    // Açma: mühür (Meters) -> sözleşme aktif (Subscriptions) -> kesme-bağlama bedeli (Billing, SAH-06).
+    // Reconnection: seal (Meters) -> contract active (Subscriptions) -> reconnection fee (Billing, SAH-06).
     private async Task<MeterOperationResult> Reconnect(WorkOrder w, WorkOrderResult r, CancellationToken ct)
     {
         var seal = await meters.ResealAsync(w.ConsumptionPointId, r.SealNumber!, ct);
@@ -195,8 +196,9 @@ public class WorkOrderActionsController(
         return seal;
     }
 
-    // Son okuma (ABN-06): Final okuma (Meters) -> kapanış faturası (Billing, "hesaplandı", onay bekler).
-    // Fatura oluşmazsa (örn. zaten onay bekleyen fatura var) iş emri yine tamamlanır; fatura elle kesilebilir.
+    // Final reading (ABN-06): Final reading (Meters) -> closing invoice (Billing, "calculated", waits for
+    // approval). If no invoice is created (e.g. one is already waiting for approval) the work order is still
+    // completed; the invoice can be issued by hand.
     private async Task<MeterOperationResult> FinalReading(WorkOrder w, WorkOrderResult r, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
         var reading = await meters.RecordFinalReadingAsync(new FinalReadingCommand(w.Id, w.ConsumptionPointId, r.FinalReading!.Value, now, userId), ct);
@@ -212,7 +214,7 @@ public class WorkOrderActionsController(
         return ValidationProblem(ModelState);
     }
 
-    // Basit adımlar için ortak iskelet: yükle, domain metodunu çağır, kaydet.
+    // Shared skeleton for simple steps: load, call the domain method, save.
     private async Task<IActionResult> Act(Guid id, Action<WorkOrder, Guid, DateTimeOffset> action, CancellationToken ct)
     {
         if (User.GetUserId() is not { } userId)

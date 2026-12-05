@@ -7,7 +7,7 @@ public class InvoiceCalculatorTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
 
-    // Mesken: enerji 1.80, dağıtım 0.95 TL/kWh, tüketim vergisi %1, KDV %20.
+    // Residential: energy 1.80, distribution 0.95 TRY/kWh, consumption tax 1%, VAT 20%.
     private static readonly TariffRate Residential =
         TariffRate.Create(ConsumerGroup.Residential, new DateOnly(2026, 1, 1), 1.80m, 0.95m, 0.01m, 0.20m, Guid.Empty, Now);
 
@@ -15,11 +15,11 @@ public class InvoiceCalculatorTests
     public void A_residential_bill_is_calculated_line_by_line()
     {
         // 150 kWh:
-        //   enerji      150 * 1.80            = 270.00
-        //   dağıtım     150 * 0.95            = 142.50
-        //   tüketim v.  412.50 * 0.01         =   4.125 -> 4.13 (yarım kuruş yukarı)
-        //   KDV         416.63 * 0.20         =  83.326 -> 83.33
-        //   toplam                              499.96
+        //   energy      150 * 1.80            = 270.00
+        //   distrib.    150 * 0.95            = 142.50
+        //   cons. tax   412.50 * 0.01         =   4.125 -> 4.13 (half a cent rounds up)
+        //   VAT         416.63 * 0.20         =  83.326 -> 83.33
+        //   total                               499.96
         var bill = InvoiceCalculator.Calculate(150m, Residential);
 
         Assert.Equal([270.00m, 142.50m, 4.13m, 83.33m], bill.Lines.Select(l => l.Amount));

@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Locations.Integration;
 
-// IDistricts'in uygulaması. "internal": Locations dışından görünmez; diğer modüller
-// sadece arayüzü (Contracts) bilir, bu sınıfı DI verir.
+// Implementation of IDistricts. "internal": invisible outside Locations; other
+// modules only know the interface (Contracts), DI provides this class.
 internal sealed class Districts(LocationsDbContext db) : IDistricts
 {
     public Task<DistrictInfo?> FindAsync(int districtId, CancellationToken ct)

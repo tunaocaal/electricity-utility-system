@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 
 namespace Kcetas.IntegrationTests;
 
-// Gereksinim 11.1 demo senaryoları, gerçek veritabanı ve HTTP pipeline'ı üzerinden.
+// Requirement 11.1 demo scenarios, through the real database and HTTP pipeline.
 [Collection(ApiCollection.Name)]
 public class FlowTests(ApiFixture api)
 {
@@ -19,7 +19,7 @@ public class FlowTests(ApiFixture api)
         var (reader, _) = await api.UserAsync("MeterReader");
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync("/auth/register", new { email = "x@y.com", password = "Test-Pass-123" })).StatusCode);
 
-        // Okuma personeli TCKN'yi maskeli görür, müşteri temsilcisi açık.
+        // A meter reader sees the national id masked, a customer representative in full.
         var s = new Scenario(await api.AdminAsync());
         var tckn = Scenario.NationalId();
         var subscriber = await s.Post("/subscribers", new { type = "Individual", firstName = "K", lastName = "V", nationalId = tckn, phone = "0532 111 22 33", syntheticDataConfirmed = true }, HttpStatusCode.Created);
@@ -57,14 +57,14 @@ public class FlowTests(ApiFixture api)
         Assert.Equal("Active", subscription.GetProperty("status").GetString());
         Assert.Equal(100m, subscription.GetProperty("startReadingValue").GetDecimal());
 
-        // 150 kWh mesken: 499.96 TL (birim testteki hesapla aynı).
+        // 150 kWh residential: 499.96 TRY (same as the unit test calculation).
         var invoiceId = await sub.BillAsync(250);
         var invoice = await s.Get($"/invoices/{invoiceId}");
         Assert.Equal(150m, invoice.GetProperty("consumptionKwh").GetDecimal());
         Assert.Equal(499.96m, invoice.GetProperty("total").GetDecimal());
         Assert.Equal("Pending", invoice.GetProperty("integrationStatus").GetString());
 
-        // Onay, outbox'a GİB + ERP mesajını aynı transaction'da yazdı.
+        // Approval wrote the GİB + ERP messages to the outbox in the same transaction.
         var outbox = await s.Get($"/integrations/outbox?invoiceId={invoiceId}");
         Assert.Equal(2, outbox.GetProperty("total").GetInt32());
 
@@ -85,9 +85,9 @@ public class FlowTests(ApiFixture api)
         var invoiceId = await sub.BillAsync(250);
 
         var disconnection = new { type = "Disconnection", consumptionPointId = sub.PointId };
-        await s.Post("/work-orders", disconnection, HttpStatusCode.Conflict);   // borç yok
+        await s.Post("/work-orders", disconnection, HttpStatusCode.Conflict);   // no debt
 
-        // Zaman simülasyonu: vade geçti, uyarı gitti, bekleme süresi doldu.
+        // Time simulation: past the due date, warning sent, waiting period over.
         await api.SqlAsync($"UPDATE billing.invoices SET due_date = current_date - 20 WHERE id = '{invoiceId}'");
         await s.Post("/collections/overdue-check", new { });
         await api.SqlAsync($"UPDATE billing.invoices SET disconnection_warning_sent_at = now() - interval '10 days' WHERE id = '{invoiceId}'");
@@ -101,7 +101,7 @@ public class FlowTests(ApiFixture api)
         Assert.Equal("Suspended", (await s.Get($"/subscriptions/{sub.SubscriptionId}")).GetProperty("status").GetString());
 
         var reconnection = new { type = "Reconnection", consumptionPointId = sub.PointId };
-        await s.Post("/work-orders", reconnection, HttpStatusCode.Conflict);    // borç ödenmedi
+        await s.Post("/work-orders", reconnection, HttpStatusCode.Conflict);    // debt not paid
 
         var invoice = await s.Get($"/invoices/{invoiceId}");
         await s.Post($"/invoices/{invoiceId}/payments", new { amount = invoice.GetProperty("total").GetDecimal(), channel = "Bank", reference = Guid.NewGuid().ToString() }, HttpStatusCode.Created);
@@ -114,7 +114,7 @@ public class FlowTests(ApiFixture api)
 
         Assert.Equal("Active", (await s.Get($"/subscriptions/{sub.SubscriptionId}")).GetProperty("status").GetString());
 
-        // Kesme-bağlama bedeli bir sonraki faturada ayrı kalem.
+        // The reconnection fee is a separate line on the next invoice.
         var next = await sub.BillAsync(300);
         var lines = (await s.Get($"/invoices/{next}")).GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("type").GetString()).ToList();
         Assert.Contains("ServiceCharge", lines);

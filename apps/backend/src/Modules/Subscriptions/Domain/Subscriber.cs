@@ -1,25 +1,23 @@
 namespace Kcetas.Subscriptions.Domain;
 
-// SAH-07: hassas / istisnai tüketiciler (yaşam destek cihazı, hastane, yaşlı bakım...) için kesme koruması.
+// SAH-07: disconnection protection for sensitive / exceptional consumers (life support equipment, hospital, elderly care...).
 public enum DisconnectionProtection
 {
     None,              // normal kurallar
-    ManualApproval,    // kesme iş emri açılabilir ama saha amiri onaylamadan atanamaz
-    Blocked            // borçtan kesme yapılamaz
+    ManualApproval,    // a disconnection work order can be opened but not assigned until the field supervisor approves it
+    Blocked            // no disconnection for debt
 }
 
 public enum SubscriberType
 {
-    Individual,  // bireysel: ad + soyad + TCKN
+    Individual,  // individual: first name + last name + national id
     Corporate    // kurumsal: unvan + VKN
 }
 
-// Abone: elektriği kullanan kişi ya da kurum. Bir abonenin birden fazla sözleşmesi
-// (farklı tüketim noktalarında) olabilir; bilgisi tek yerde durur.
-//
-// İki türün alanları farklı olduğu için iki ayrı fabrika metodu var. Hangi alanın dolu
-// olacağı türe bağlı: bireyselde CompanyName/TaxNumber hep null, kurumsalda FirstName/
-// LastName/NationalId hep null. Bu kuralı sadece bu iki metot koruyor.
+// Subscriber: the person or organisation using the electricity. A subscriber can have several contracts (at different consumption points); the information lives in one place.
+// || The two types have different fields, so there are two separate factory methods. Which fields are set depends on
+// the type: CompanyName/TaxNumber are always null for individuals, FirstName/LastName/NationalId always null for
+// corporates. Only these two methods guard this rule.
 public sealed class Subscriber
 {
     public const int NameMaxLength = 100;
@@ -30,7 +28,7 @@ public sealed class Subscriber
 
     public Guid Id { get; private set; }
 
-    // Abone no: insanların kullandığı numara (5000001...). Sequence'ten, kaydedilince dolar.
+    // Subscriber number: the number people use (5000001...). From a sequence, filled on save.
     public long Number { get; private set; }
 
     public SubscriberType Type { get; private set; }
@@ -38,26 +36,27 @@ public sealed class Subscriber
     public string? FirstName { get; private set; }
     public string? LastName { get; private set; }
 
-    // TCKN: kişisel veri (KVKK). API'de yetkisi olmayana maskeli döner (bkz. AuthRoles.CanViewPersonalData).
+    // National id: personal data (KVKK). Returned masked by the API to users without the right (see AuthRoles.CanViewPersonalData).
     public string? NationalId { get; private set; }
 
     public string? CompanyName { get; private set; }
     public string? TaxNumber { get; private set; }
 
-    // İletişim (gereksinim 4.1.2: zorunlu). Telefon zorunlu, e-posta isteğe bağlı.
-    // Kolon null olabilir: bu kural gelmeden önce telefonsuz kaydedilmiş aboneler var.
+    // Contact (requirement 4.1.2: mandatory). Phone required, email optional. The
+    // column can be null: there are subscribers saved without a phone before this rule
+    // existed.
     public string? Phone { get; private set; }
     public string? Email { get; private set; }
 
-    // Tebligat/yazışma adresi: tüketim noktasından farklıysa (abone başka şehirde oturuyorsa).
+    // Mailing address: when it differs from the consumption point (the subscriber lives in another city).
     public string? MailingAddress { get; private set; }
 
-    // Bildirim izinleri (KVKK / ticari ileti): SMS ve e-posta ayrı ayrı. İzin yoksa o kanaldan
-    // bilgilendirme dışı ileti gönderilmez.
+    // Notification consents (KVKK / commercial messages): SMS and email separately. Without
+    // consent, no non-informational message goes through that channel.
     public bool SmsConsent { get; private set; }
     public bool EmailConsent { get; private set; }
 
-    // GUV-REQ-03: demo ortamında girilen kayıt, giren kişinin "sentetik veridir" onayıyla işaretlenir.
+    // GUV-REQ-03: a record entered in the demo environment is marked with the person's "this is synthetic data" confirmation.
     public bool IsSynthetic { get; private set; }
 
     public void MarkSynthetic() => IsSynthetic = true;
@@ -66,7 +65,7 @@ public sealed class Subscriber
     public string? ProtectionReason { get; private set; }
     public DateTimeOffset? ProtectionChangedAt { get; private set; }
 
-    // Koruma değişikliğinin gerekçesi zorunlu (kim / ne zaman audit log'da).
+    // A reason is required for a protection change (who / when is in the audit log).
     public void SetProtection(DisconnectionProtection protection, string reason, DateTimeOffset now)
     {
         if (!Enum.IsDefined(protection)) throw new ArgumentOutOfRangeException(nameof(protection));
@@ -80,7 +79,7 @@ public sealed class Subscriber
 
     private Subscriber() { }
 
-    // Ekranlarda gösterilecek ad: kişi için "Ad Soyad", kurum için unvan.
+    // The name shown on screens: "First Last" for a person, the company name for an organisation.
     public string DisplayName => Type == SubscriberType.Individual ? $"{FirstName} {LastName}" : CompanyName!;
 
     public static Subscriber CreateIndividual(
@@ -118,7 +117,7 @@ public sealed class Subscriber
         return subscriber;
     }
 
-    // İki türün ortak kısmı.
+    // The part shared by both types.
     private static Subscriber New(SubscriberType type, Contact contact, Guid createdByUserId, DateTimeOffset now)
     {
         if (createdByUserId == Guid.Empty)
@@ -135,7 +134,7 @@ public sealed class Subscriber
 
         var email = Optional(contact.Email, EmailMaxLength, nameof(contact.Email))?.ToLowerInvariant();
 
-        // E-posta yoksa e-posta izni anlamsız.
+        // Email consent is meaningless without an email.
         if (contact.EmailConsent && email is null)
         {
             throw new ArgumentException("Email consent needs an email address.", nameof(contact.EmailConsent));
@@ -155,7 +154,7 @@ public sealed class Subscriber
         };
     }
 
-    // "0352 111 22 33", "+90 532 000 00 00" gibi yazımlar kabul: sadece rakam sayısına bakıyoruz.
+    // Formats like "0352 111 22 33" and "+90 532 000 00 00" are accepted: we only count the digits.
     public static bool IsPhone(string? value)
     {
         var digits = value?.Count(char.IsAsciiDigit) ?? 0;
@@ -176,7 +175,7 @@ public sealed class Subscriber
     }
 }
 
-// Abonenin iletişim bilgileri (iki fabrika metodu da aynı bilgileri alır).
+// The subscriber's contact details (both factory methods take the same details).
 public sealed record Contact(
     string Phone,
     string? Email = null,

@@ -12,12 +12,12 @@ public static class LocationsModule
     public static IMvcBuilder AddLocationsModule(this IMvcBuilder mvc, string connectionString)
     {
         mvc.Services.AddDbContext<LocationsDbContext>((sp, options) =>
-            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            // EF listeners from DI (the audit log interceptor when the Audit module is registered); the module does not know Audit.
             options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
-                // Uygulanan migration'ların kaydı da modülün kendi şemasında tutulur.
+                // The record of applied migrations is also kept in the module's own schema.
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", LocationsDbContext.Schema)));
 
-        // Diğer modüllerin Locations'a soru sorduğu arayüz (bkz. Contracts/IDistricts).
+        // The interface other modules use to ask Locations (see Contracts/IDistricts).
         mvc.Services.AddScoped<IDistricts, Districts>();
 
         return mvc;

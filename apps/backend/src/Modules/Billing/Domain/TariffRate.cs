@@ -2,11 +2,10 @@ using Kcetas.Subscriptions.Contracts;
 
 namespace Kcetas.Billing.Domain;
 
-// Bir tüketici grubunun, bir tarihten itibaren geçerli birim bedelleri ve oranları.
-// Gereksinim 10.2: tarife ve vergi oranları koda gömülmez, bu tabloda durur. Fiyat değişince
-// eski satır değiştirilmez; yeni ValidFrom'lu yeni satır eklenir (geçmiş faturalar eski fiyatla kalır).
-//
-// DİKKAT: Değerler EĞİTİM/SİMÜLASYON amaçlı; gerçek EPDK tarifeleri değildir.
+// Unit prices and rates of a consumer group, valid from a date.
+// Requirement 10.2: tariff and tax rates are not hard-coded; they live in this table. When a price changes
+// the old row is not modified; a new row with a new ValidFrom is added (past invoices keep the old price).
+// || NOTE: The values are for TRAINING/SIMULATION; they are not real EPDK tariffs.
 public sealed class TariffRate
 {
     public const decimal MaxUnitPrice = 1000m;   // TL/kWh
@@ -21,8 +20,8 @@ public sealed class TariffRate
     public decimal DistributionUnitPrice { get; private set; }
 
     // Oranlar 0..1 (0.05 = %5).
-    public decimal ConsumptionTaxRate { get; private set; }   // elektrik tüketim vergisi: (enerji + dağıtım) üzerinden
-    public decimal VatRate { get; private set; }              // KDV: (enerji + dağıtım + tüketim vergisi) üzerinden
+    public decimal ConsumptionTaxRate { get; private set; }   // electricity consumption tax: on (energy + distribution)
+    public decimal VatRate { get; private set; }              // VAT: on (energy + distribution + consumption tax)
 
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid CreatedByUserId { get; private set; }
@@ -38,7 +37,7 @@ public sealed class TariffRate
         decimal vatRate,
         Guid createdByUserId,
         DateTimeOffset now,
-        Guid? id = null)   // sadece seed verisi için sabit Id (migration her derlemede değişmesin)
+        Guid? id = null)   // fixed Id for seed data only (so the migration does not change on every build)
     {
         if (!Enum.IsDefined(consumerGroup)) throw new ArgumentOutOfRangeException(nameof(consumerGroup));
 

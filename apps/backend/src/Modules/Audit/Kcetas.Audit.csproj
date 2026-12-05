@@ -18,7 +18,7 @@
     <ProjectReference Include="..\Auth\Contracts\Kcetas.Auth.Contracts.csproj" />
   </ItemGroup>
 
-  <!-- Testler ayrı proje. (Audit'in Contracts'ı yok: kimse ona çağrı yapmıyor, kendisi her yeri dinliyor.) -->
+  <!-- Tests are a separate project. (Audit has no Contracts: nobody calls it, it listens to everything.) -->
   <ItemGroup>
     <Compile Remove="Test/**/*.cs" />
   </ItemGroup>

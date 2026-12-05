@@ -2,7 +2,7 @@ using Kcetas.Meters.Domain;
 
 namespace Kcetas.Meters.Features.Readings;
 
-// API'den dışarı çıkan okuma.
+// The reading as it leaves the API.
 public sealed record MeterReadingResponse(
     Guid Id,
     Guid MeterId,
@@ -13,7 +13,7 @@ public sealed record MeterReadingResponse(
     decimal? Value,
     UnreadableReason? UnreadableReason,
     decimal? PreviousValue,
-    // Önceki geçerli okumadan bu yana tüketim (kWh, çarpan dahil). İlk / okunamayan okumada null.
+    // Consumption since the previous valid reading (kWh, multiplier included). null for the first / an unreadable reading.
     decimal? Consumption,
     bool IsAnomaly,
     string? AnomalyReason,

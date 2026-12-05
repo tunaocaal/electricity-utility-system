@@ -5,7 +5,7 @@ namespace Kcetas.Subscriptions.Tests.Domain;
 public class TurkishIdsTests
 {
     [Theory]
-    [InlineData("10000000146")]   // kontrol haneleri tutan, sık kullanılan test TCKN'si
+    [InlineData("10000000146")]   // a commonly used test national id with valid check digits
     public void Valid_national_ids_pass(string value)
     {
         Assert.True(TurkishIds.IsValidNationalId(value));
@@ -16,9 +16,9 @@ public class TurkishIdsTests
     [InlineData("")]
     [InlineData("1000000014")]    // 10 hane
     [InlineData("100000001460")]  // 12 hane
-    [InlineData("00000000146")]   // 0 ile başlıyor
-    [InlineData("10000000145")]   // 11. hane yanlış
-    [InlineData("10000000156")]   // 10. hane yanlış
+    [InlineData("00000000146")]   // starts with 0
+    [InlineData("10000000145")]   // 11th digit wrong
+    [InlineData("10000000156")]   // 10th digit wrong
     [InlineData("1000000014a")]   // harf
     public void Invalid_national_ids_fail(string? value)
     {
@@ -35,7 +35,7 @@ public class TurkishIdsTests
     [Theory]
     [InlineData(null)]
     [InlineData("123456789")]     // 9 hane
-    [InlineData("1234567891")]    // kontrol hanesi yanlış
+    [InlineData("1234567891")]    // check digit wrong
     [InlineData("12345678a0")]
     public void Invalid_tax_numbers_fail(string? value)
     {

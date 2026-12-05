@@ -6,7 +6,7 @@ using Npgsql;
 
 namespace Kcetas.Meters.Integration;
 
-// IMeterInstallations'ın uygulaması (Meters içinde, internal).
+// Implementation of IMeterInstallations (inside Meters, internal).
 internal sealed class MeterInstallations(MetersDbContext db, TimeProvider clock) : IMeterInstallations
 {
     public async Task<InstallMeterResult> InstallAsync(Guid meterId, Guid consumptionPointId, CancellationToken ct)
@@ -34,8 +34,9 @@ internal sealed class MeterInstallations(MetersDbContext db, TimeProvider clock)
         {
             await db.SaveChangesAsync(ct);
         }
-        // Yukarıdaki kontrolle kayıt arasında başka bir istek aynı noktaya sayaç taktıysa
-        // kısmi unique index (bkz. MetersDbContext) bunu yakalar: 23505 = unique_violation.
+        // If another request installed a meter at the same point between the check above
+        // and the save, the partial unique index (see MetersDbContext) catches it: 23505 =
+        // unique_violation.
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return InstallMeterResult.PointAlreadyHasMeter;

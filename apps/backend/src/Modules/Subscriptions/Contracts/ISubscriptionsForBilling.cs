@@ -1,12 +1,12 @@
 namespace Kcetas.Subscriptions.Contracts;
 
-// Faturalamanın sözleşme hakkında sorduğu soru: kime, hangi noktada, hangi tarifeyle fatura kesilecek?
+// The question billing asks about a contract: to whom, at which point and with which tariff is the invoice issued?
 public interface ISubscriptionsForBilling
 {
     Task<SubscriptionBillingInfo?> FindAsync(Guid subscriptionId, CancellationToken ct);
 }
 
-// CanBeBilled: aktif / askıda ya da feshedilmiş (kapanış faturası) ve en az bir kez aktifleşmiş.
+// CanBeBilled: active / suspended or terminated (closing invoice) and activated at least once.
 public sealed record SubscriptionBillingInfo(
     Guid SubscriptionId,
     long Number,
@@ -14,7 +14,7 @@ public sealed record SubscriptionBillingInfo(
     string Status,
     Guid SubscriberId,
     string SubscriberName,
-    // Kurumsal (VKN'li) alıcıya e-Fatura, bireysele e-Arşiv kesilir.
+    // A corporate (tax-numbered) recipient gets an e-Invoice, an individual an e-Archive invoice.
     bool SubscriberIsCorporate,
     Guid ConsumptionPointId,
     string UniqueCode,

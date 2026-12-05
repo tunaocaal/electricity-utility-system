@@ -27,7 +27,7 @@ public class AuditMaskTests
     [Fact]
     public void A_null_personal_field_stays_null()
     {
-        // "Hiç yoktu" ile "vardı ama gizli" farklı bilgiler.
+        // "Never existed" and "existed but hidden" are different facts.
         Assert.Null(AuditMask.Apply("Phone", null));
     }
 

@@ -4,14 +4,14 @@ using System.Text.Json;
 
 namespace Kcetas.IntegrationTests;
 
-// Testlerin ortak adımları: HTTP üzerinden, API'nin gerçek kurallarıyla.
+// Shared test steps: over HTTP, with the API's real rules.
 public sealed class Scenario(HttpClient admin)
 {
     public static async Task<JsonElement> Json(HttpResponseMessage response, HttpStatusCode expected)
     {
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == expected, $"Expected {(int)expected}, got {(int)response.StatusCode}: {body}");
-        // Bazı 409'lar düz metin (ör. "Disconnection is not allowed: ..."): JSON değilse boş döner.
+        // Some 409s are plain text (e.g. "Disconnection is not allowed: ..."): returns empty when it is not JSON.
         if (body.Length == 0 || body[0] is not ('{' or '[')) return default;
         return JsonDocument.Parse(body).RootElement.Clone();
     }
@@ -32,7 +32,7 @@ public sealed class Scenario(HttpClient admin)
         return string.Concat(d);
     }
 
-    // Abone + bağlanabilir nokta + bağlama iş emriyle takılmış sayaç (ilk endeks 100) + aktif sözleşme.
+    // Subscriber + connectable point + meter installed by an installation work order (initial index 100) + active contract.
     public async Task<ActiveSubscription> ActiveSubscriptionAsync(Guid technicianId, bool smsConsent = true)
     {
         var subscriber = await Post("/subscribers", new
@@ -62,7 +62,7 @@ public sealed class Scenario(HttpClient admin)
     {
         public Guid SubscriptionId { get; private set; }
 
-        // Teknisyen bağlama iş emrini tamamlar, sözleşme açılıp aktifleşir.
+        // The technician completes the installation work order; the contract is opened and activated.
         public async Task CompleteAsync(HttpClient technician)
         {
             await Json(await technician.PostAsJsonAsync($"/work-orders/{InstallationWorkOrderId}/start", new { }), HttpStatusCode.OK);
@@ -79,7 +79,7 @@ public sealed class Scenario(HttpClient admin)
             await S.Post($"/subscriptions/{SubscriptionId}/activate", new { });
         }
 
-        // Okuma + fatura + onay: onaylı faturanın Id'si.
+        // Reading + invoice + approval: the Id of the approved invoice.
         public async Task<Guid> BillAsync(decimal reading)
         {
             await S.Post($"/meters/{MeterId}/readings", new { value = reading }, HttpStatusCode.Created);

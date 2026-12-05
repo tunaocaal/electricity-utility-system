@@ -7,20 +7,20 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Kcetas.Auth.Infrastructure.Tokens;
 
-// Giriş yapan kullanıcıya JWT (erişim token'ı) üretir.
-// Token = "bu kişi şu kullanıcıdır" bilgisi + JWT_SECRET ile atılmış imza.
-// İmza sayesinde token'ın içi değiştirilirse API bunu fark eder ve reddeder.
+// Issues a JWT (access token) for the signed-in user. Token = "this person is
+// that user" + a signature made with JWT_SECRET. Thanks to the signature, the
+// API notices and rejects a token whose content was changed.
 public sealed class TokenIssuer
 {
-    public const string Issuer = "kcetas-api";     // token'ı kim üretti
-    public const string Audience = "kcetas-api";   // token kimin için
-    // Kısa: çalınırsa zarar süresi sınırlı. Süresi bitince istemci refresh token ile yenisini alır.
+    public const string Issuer = "kcetas-api";     // who issued the token
+    public const string Audience = "kcetas-api";   // who the token is for
+    // Short: limits the damage if it is stolen. When it expires the client gets a new one with the refresh token.
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
-    // Token'daki claim adları; doğrulama tarafı da bunları kullanır (bkz. AuthModule).
+    // Claim names in the token; the validation side uses them too (see AuthModule).
     public const string RoleClaim = "role";
 
-    // HMAC-SHA256 için en az 256 bit (32 bayt) anahtar gerekir.
+    // HMAC-SHA256 needs a key of at least 256 bits (32 bytes).
     public const int MinSecretLength = 32;
 
     private readonly SigningCredentials _credentials;
@@ -37,7 +37,7 @@ public sealed class TokenIssuer
         _clock = clock;
     }
 
-    // Aynı anahtar token'ı doğrularken de lazım (bkz. AuthModule).
+    // The same key is needed to validate the token (see AuthModule).
     public static SymmetricSecurityKey CreateKey(string secret) => new(Encoding.UTF8.GetBytes(secret));
 
     public IssuedToken Issue(Guid userId, string email, UserRole role)
@@ -51,10 +51,10 @@ public sealed class TokenIssuer
             Audience = Audience,
             Subject = new ClaimsIdentity(
             [
-                // "sub" = kullanıcının kimliği: token'ı getiren her istekte buradan okuyacağız.
+                // "sub" = the user's identity: read from here on every request that carries the token.
                 new Claim(AuthClaims.UserId, userId.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, email),
-                // [Authorize(Roles = ...)] bu claim'e bakar.
+                // [Authorize(Roles = ...)] reads this claim.
                 new Claim(RoleClaim, role.ToString())
             ]),
             IssuedAt = now.UtcDateTime,

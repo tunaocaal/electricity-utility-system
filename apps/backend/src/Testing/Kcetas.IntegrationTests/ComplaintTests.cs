@@ -18,10 +18,10 @@ public class ComplaintTests(ApiFixture api)
 
         var (rep, _) = await api.UserAsync("CustomerRepresentative");
 
-        // Okuma personeli şikâyetleri görmez.
+        // Meter readers do not see complaints.
         Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync("/complaints")).StatusCode);
 
-        // Başka abonenin faturası / konusuz itiraz reddedilir.
+        // Another subscriber's invoice / an objection without a subject is rejected.
         var other = await s.Post("/subscribers", new { type = "Individual", firstName = "B", lastName = "C", nationalId = Scenario.NationalId(), phone = "0532 111 22 33", syntheticDataConfirmed = true }, HttpStatusCode.Created);
         Assert.Equal(HttpStatusCode.BadRequest, (await rep.PostAsJsonAsync("/complaints", new { type = "InvoiceObjection", channel = "Phone", subscriberId = other.GetProperty("id").GetGuid(), invoiceId, description = "x" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await rep.PostAsJsonAsync("/complaints", new { type = "InvoiceObjection", channel = "Phone", subscriberId = sub.SubscriberId, description = "x" })).StatusCode);
@@ -32,7 +32,7 @@ public class ComplaintTests(ApiFixture api)
 
         Assert.Equal("Open", complaint.GetProperty("status").GetString());
         Assert.Equal(sub.SubscriptionId, complaint.GetProperty("subscriptionId").GetGuid());   // faturadan
-        Assert.Equal(HttpStatusCode.Conflict, (await rep.PostAsJsonAsync("/complaints", request)).StatusCode);   // aynı faturaya ikinci açık itiraz
+        Assert.Equal(HttpStatusCode.Conflict, (await rep.PostAsJsonAsync("/complaints", request)).StatusCode);   // a second open objection to the same invoice
 
         var (billing, _) = await api.UserAsync("BillingSpecialist");
         Assert.Equal("InReview", (await Scenario.Json(await billing.PostAsJsonAsync($"/complaints/{id}/review", new { }), HttpStatusCode.OK)).GetProperty("status").GetString());
@@ -44,7 +44,7 @@ public class ComplaintTests(ApiFixture api)
         var notifications = await s.Get($"/notifications?subscriberId={sub.SubscriberId}&kind=ComplaintResolved");
         Assert.Equal(1, notifications.GetProperty("total").GetInt32());
 
-        // Kapandıktan sonra aynı faturaya yeni itiraz açılabilir.
+        // After it is closed, a new objection to the same invoice can be opened.
         await Scenario.Json(await rep.PostAsJsonAsync("/complaints", request), HttpStatusCode.Created);
     }
 }

@@ -1,7 +1,9 @@
 namespace Kcetas.WorkOrders.Domain;
 
-// Saha iş emri: bir tüketim noktasında yapılacak operasyon (bağlama, değişim, sökme).
-// Sonucu (seri no, mühür, endeksler) tamamlanırken girilir ve Meters modülüne işlenir.
+// Field work order: an operation to perform at a consumption point (installation,
+// replacement, removal, disconnection, reconnection, final reading). The result
+// (serial number, seal, indexes) is entered on completion and applied to the Meters
+// module.
 public sealed class WorkOrder
 {
     public const int DescriptionMaxLength = 1000;
@@ -11,47 +13,47 @@ public sealed class WorkOrder
 
     public Guid Id { get; private set; }
 
-    // İnsanların kullandığı numara (700001...). Sequence'ten; kaydedilince dolar.
+    // The number people use (700001...). From a sequence; filled on save.
     public long Number { get; private set; }
 
     public WorkOrderType Type { get; private set; }
     public WorkOrderStatus Status { get; private set; }
     public WorkOrderPriority Priority { get; private set; }
 
-    // Subscriptions modülündeki tüketim noktası (FK yok, IConsumptionPoints ile kontrol edildi).
+    // The consumption point in the Subscriptions module (no FK, checked with IConsumptionPoints).
     public Guid ConsumptionPointId { get; private set; }
 
-    // Kesme / açmada etkilenen sözleşme (oluştururken noktanın açık sözleşmesi).
+    // The contract affected by a disconnection / reconnection (the point's open contract at creation).
     public Guid? SubscriptionId { get; private set; }
 
-    // Değişim / sökme nedeni (bağlamada yok).
+    // Reason for a replacement / removal (none for installation).
     public WorkOrderReason? Reason { get; private set; }
     public string? Description { get; private set; }
     public DateOnly? PlannedDate { get; private set; }
 
-    // SAH-07: korumalı abonede kesme, saha amiri onaylamadan atanamaz.
+    // SAH-07: a disconnection of a protected subscriber cannot be assigned until the field supervisor approves it.
     public bool RequiresApproval { get; private set; }
     public DateTimeOffset? ApprovedAt { get; private set; }
     public Guid? ApprovedByUserId { get; private set; }
 
-    // Atanan saha personeli (Auth modülündeki kullanıcı).
+    // The assigned field staff member (a user in the Auth module).
     public Guid? AssignedToUserId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid CreatedByUserId { get; private set; }
     public DateTimeOffset? AssignedAt { get; private set; }
     public DateTimeOffset? StartedAt { get; private set; }
-    public DateTimeOffset? FinishedAt { get; private set; }   // tamamlandı / başarısız / iptal anı
+    public DateTimeOffset? FinishedAt { get; private set; }   // when completed / failed / cancelled
 
-    // Sonuç (Completed): saha ekibinin girdiği bilgiler.
+    // Result (Completed): what the field team entered.
     public Guid? NewMeterId { get; private set; }
     public string? SealNumber { get; private set; }
-    public decimal? InitialReading { get; private set; }     // yeni/takılan sayacın ilk endeksi
-    public decimal? FinalReading { get; private set; }       // sökülen sayacın son endeksi
+    public decimal? InitialReading { get; private set; }     // initial index of the new/installed meter
+    public decimal? FinalReading { get; private set; }       // final index of the removed meter
     public string? ReportNumber { get; private set; }        // tutanak no
     public string? ResultNote { get; private set; }
 
-    // Başarısız / iptal gerekçesi.
+    // Reason for failure / cancellation.
     public string? FailureReason { get; private set; }
 
     private WorkOrder() { }
@@ -60,7 +62,7 @@ public sealed class WorkOrder
 
     public static bool IsPowerOperation(WorkOrderType type) => type is WorkOrderType.Disconnection or WorkOrderType.Reconnection;
 
-    // Sözleşmeye bağlı iş emirleri (kesme, açma, son okuma).
+    // Work orders tied to a contract (disconnection, reconnection, final reading).
     public static bool NeedsSubscription(WorkOrderType type) => IsPowerOperation(type) || type == WorkOrderType.FinalReading;
 
     public bool IsOpen => Status is WorkOrderStatus.Open or WorkOrderStatus.Assigned or WorkOrderStatus.InProgress;
@@ -84,7 +86,7 @@ public sealed class WorkOrder
         if (consumptionPointId == Guid.Empty) throw new ArgumentException("Consumption point is required.", nameof(consumptionPointId));
         if (createdByUserId == Guid.Empty) throw new ArgumentException("Creator is required.", nameof(createdByUserId));
 
-        // Değişim ve sökmede neden zorunlu; diğerlerinde (bağlama, kesme, açma) yok.
+        // A reason is required for replacement and removal; not for the others (installation, disconnection, reconnection).
         if (!NeedsReason(type) && reason is not null)
             throw new ArgumentException($"A {type} has no reason.", nameof(reason));
         if (NeedsReason(type) && reason is null)
@@ -114,7 +116,7 @@ public sealed class WorkOrder
         };
     }
 
-    // Ata / başkasına ata (sahaya çıkmadan önce).
+    // Assign / reassign (before going to the field).
     public void Assign(Guid userId, DateTimeOffset now)
     {
         if (userId == Guid.Empty) throw new ArgumentException("Assignee is required.", nameof(userId));
@@ -130,7 +132,7 @@ public sealed class WorkOrder
         Status = WorkOrderStatus.Assigned;
     }
 
-    // SAH-07 onayı (saha amiri). Onay gerekmiyorsa ya da zaten verildiyse hata.
+    // SAH-07 approval (field supervisor). An error if no approval is needed or it was already given.
     public void Approve(Guid userId, DateTimeOffset now)
     {
         if (!RequiresApproval) throw new InvalidOperationException("This work order does not need an approval.");
@@ -141,7 +143,7 @@ public sealed class WorkOrder
         ApprovedByUserId = userId;
     }
 
-    // Atanan personel sahaya çıktı.
+    // The assigned staff member went to the field.
     public void Start(Guid userId, DateTimeOffset now)
     {
         Ensure("start", WorkOrderStatus.Assigned);
@@ -151,12 +153,13 @@ public sealed class WorkOrder
         Status = WorkOrderStatus.InProgress;
     }
 
-    // Sonucu doğrula (tamamlamadan önce, Meters'a gitmeden): eksik alan varsa hata listesi.
-    // Gereksinim 5.2.3 / SAH-REQ-03: tipe göre zorunlu alanlar.
-    // Sayaçla ya da enerjiyle fiziksel işlem: gereksinimde fotoğraf alanı olan iş emirleri.
+    // Physical work on the meter or the power supply: the work orders that have a photo
+    // field in the requirements.
     public static bool NeedsPhoto(WorkOrderType type) =>
         type is WorkOrderType.MeterInstallation or WorkOrderType.MeterReplacement or WorkOrderType.MeterRemoval or WorkOrderType.Disconnection;
 
+    // Validate the result (before completing, before going to Meters): a list of errors for missing fields.
+    // Requirement 5.2.3 / SAH-REQ-03: required fields by type.
     public IReadOnlyList<(string Field, string Error)> ValidateResult(WorkOrderResult r)
     {
         var errors = new List<(string, string)>();
@@ -176,7 +179,7 @@ public sealed class WorkOrder
         Require(!needsFinal || r.FinalReading is not null, nameof(r.FinalReading), "Final reading of the removed meter is required.");
         Require(!needsFinal || !string.IsNullOrWhiteSpace(r.ReportNumber), nameof(r.ReportNumber), "Report (tutanak) number is required.");
 
-        // SAH-03: kesmede kesme endeksi zorunlu; son okuma iş emrinde de son endeks (ikisi de FinalReading alanına girilir).
+        // SAH-03: the disconnection index is required for a disconnection; the final index for a final reading work order too (both go into the FinalReading field).
         Require(Type is not (WorkOrderType.Disconnection or WorkOrderType.FinalReading) || r.FinalReading is not null, nameof(r.FinalReading), "The reading is required.");
 
         Require(needsNewMeter || r.NewMeterId is null, nameof(r.NewMeterId), "A removal has no new meter.");
@@ -188,7 +191,7 @@ public sealed class WorkOrder
         return errors;
     }
 
-    // Saha sonucu girildi ve Meters'a başarıyla işlendi.
+    // The field result was entered and applied to Meters successfully.
     public void Complete(WorkOrderResult result, Guid userId, DateTimeOffset now)
     {
         Ensure("complete", WorkOrderStatus.InProgress);
@@ -209,7 +212,7 @@ public sealed class WorkOrder
         Status = WorkOrderStatus.Completed;
     }
 
-    // Sahada yapılamadı (iç tesisat uygun değil, adreste kimse yok...).
+    // Could not be done in the field (internal wiring unsuitable, nobody at the address...).
     public void Fail(string reason, Guid userId, DateTimeOffset now)
     {
         Ensure("fail", WorkOrderStatus.InProgress);
@@ -220,7 +223,7 @@ public sealed class WorkOrder
         Status = WorkOrderStatus.Failed;
     }
 
-    // Sahaya çıkılmadan vazgeçildi.
+    // Called off before going to the field.
     public void Cancel(string reason, DateTimeOffset now)
     {
         Ensure("cancel", WorkOrderStatus.Open, WorkOrderStatus.Assigned);
@@ -238,7 +241,7 @@ public sealed class WorkOrder
         }
     }
 
-    // Sahada işlem yapan, iş emrinin atandığı kişi olmalı.
+    // The person working in the field must be the one the work order is assigned to.
     private void EnsureAssignee(Guid userId)
     {
         if (AssignedToUserId != userId)
@@ -259,7 +262,7 @@ public sealed class WorkOrder
         string.IsNullOrWhiteSpace(value) ? null : Required(value, maxLength, paramName);
 }
 
-// Saha sonucu (tamamlarken girilen).
+// Field result (entered on completion).
 public sealed record WorkOrderResult(
     Guid? NewMeterId = null,
     string? SealNumber = null,

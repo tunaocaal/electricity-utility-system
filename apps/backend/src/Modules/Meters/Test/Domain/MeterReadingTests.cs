@@ -111,7 +111,7 @@ public class MeterReadingTests
         var meter = InstalledMeter();
         var first = Read(meter, 500, Installed.AddDays(1));
 
-        // 30 günde 1000 kWh = günde 33; olağan 10 kWh/gün -> 3 katından fazla.
+        // 1000 kWh in 30 days = 33 per day; usual 10 kWh/day -> more than 3 times.
         var second = Read(meter, 1500, Installed.AddDays(31), first, typical: 10);
 
         Assert.True(second.IsAnomaly);
@@ -177,23 +177,23 @@ public class MeterReadingTests
     {
         var meter = InstalledMeter();
         var r1 = Read(meter, 0, Installed.AddDays(1));
-        var r2 = Read(meter, 100, Installed.AddDays(11), r1);    // 10 gün, 100 kWh
-        var r3 = Read(meter, 300, Installed.AddDays(21), r2);    // 10 gün, 200 kWh
+        var r2 = Read(meter, 100, Installed.AddDays(11), r1);    // 10 days, 100 kWh
+        var r3 = Read(meter, 300, Installed.AddDays(21), r2);    // 10 days, 200 kWh
 
         var typical = ReadingRules.TypicalDailyConsumption([r3, r2, r1]);
 
-        Assert.Equal(15m, typical);   // 300 kWh / 20 gün
+        Assert.Equal(15m, typical);   // 300 kWh / 20 days
     }
 
     [Fact]
     public void The_first_reading_after_a_reinstall_has_no_consumption()
     {
-        // Sayaç önce başka bir noktada 500'e kadar saydı, söküldü, depoya döndü sayalım ve buraya takıldı.
+        // Say the meter first counted up to 500 at another point, was removed, went back to stock and was installed here.
         var meter = Meter.Create("M-9", null, null, 2024, MeterPhase.SinglePhase, 1, Guid.CreateVersion7(), Installed);
         meter.Install(Guid.CreateVersion7(), Installed);
         var elsewhere = Read(meter, 500, Installed.AddDays(1));
         meter.Remove();
-        typeof(Meter).GetProperty(nameof(Meter.Status))!.SetValue(meter, MeterStatus.InStock);   // depoya dönüş (henüz akışı yok)
+        typeof(Meter).GetProperty(nameof(Meter.Status))!.SetValue(meter, MeterStatus.InStock);   // back to stock (no flow for it yet)
         meter.Install(Point, Installed.AddDays(10));
 
         var first = MeterReading.Record(meter, ReadingType.MeterChange, ReadingSource.Manual, 510, elsewhere,

@@ -1,8 +1,9 @@
 namespace Kcetas.Auth.Domain;
 
-// Uzun ömürlü "oturum anahtarı". Access token (JWT) kısa ömürlü (15 dk); süresi bitince istemci
-// bunu POST /auth/refresh'e verip yeni bir çift alır, kullanıcı tekrar şifre girmez.
-// Veritabanında token'ın kendisi değil SHA-256 özeti tutulur: tablo sızsa da kullanılamaz.
+// Long-lived "session key". The access token (JWT) is short-lived (15 min); when it expires the
+// client sends this to POST /auth/refresh and gets a new pair without the user typing the
+// password again. The database stores the SHA-256 digest, not the token itself: a leaked table
+// is useless.
 public sealed class RefreshToken
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
@@ -13,7 +14,7 @@ public sealed class RefreshToken
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
 
-    // Dolu = iptal edildi (kullanıldı, çıkış yapıldı ya da çalındığı anlaşıldı).
+    // Set = revoked (used, signed out, or found to be stolen).
     public DateTimeOffset? RevokedAt { get; private set; }
 
     private RefreshToken() { }
@@ -38,7 +39,7 @@ public sealed class RefreshToken
 
     public void Revoke(DateTimeOffset now)
     {
-        // Zaten iptal edildiyse ilk iptal zamanı kalsın.
+        // If already revoked, keep the first revocation time.
         RevokedAt ??= now;
     }
 }

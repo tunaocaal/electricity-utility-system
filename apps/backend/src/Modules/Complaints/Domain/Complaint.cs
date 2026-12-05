@@ -2,23 +2,24 @@ namespace Kcetas.Complaints.Domain;
 
 public enum ComplaintType
 {
-    InvoiceObjection,    // fatura itirazı
-    ReadingObjection,    // okuma (endeks) itirazı
-    ConsumerComplaint    // genel tüketici şikâyeti (kesinti, hizmet, personel...)
+    InvoiceObjection,    // invoice objection
+    ReadingObjection,    // reading (index) objection
+    ConsumerComplaint    // general consumer complaint (outage, service, staff...)
 }
 
 public enum ComplaintChannel { Phone, Office, Web, Email, Letter }
 
 public enum ComplaintStatus
 {
-    Open,       // kaydedildi
-    InReview,   // bir yetkili inceliyor
-    Resolved,   // haklı bulundu / çözüldü
-    Rejected    // haksız bulundu (gerekçesiyle)
+    Open,       // recorded
+    InReview,   // being reviewed by someone
+    Resolved,   // found justified / resolved
+    Rejected    // found unjustified (with the reasoning)
 }
 
-// İtiraz / şikâyet kaydı (gereksinim "itirazlar_sikayetler" tablosu). Fatura itirazı haklı bulunursa
-// düzeltme faturanın iptali ve yeniden kesilmesiyle yapılır (Billing); burada karar ve gerekçe saklanır.
+// Objection / complaint record (requirement table "itirazlar_sikayetler"). If an invoice objection is
+// justified, the correction is done by cancelling and reissuing the invoice (Billing); the decision and
+// the reasoning are kept here.
 public sealed class Complaint
 {
     public const int DescriptionMaxLength = 2000;
@@ -39,7 +40,7 @@ public sealed class Complaint
 
     public string Description { get; private set; } = null!;
 
-    // Cevap için son gün (parametre: complaints.response_days).
+    // Last day for the answer (parameter: complaints.response_days).
     public DateOnly DueDate { get; private set; }
 
     public Guid? AssignedToUserId { get; private set; }
@@ -65,7 +66,7 @@ public sealed class Complaint
         var text = description.Trim();
         if (text.Length > DescriptionMaxLength) throw new ArgumentException($"Description can be at most {DescriptionMaxLength} characters.", nameof(description));
 
-        // İtirazın konusu zorunlu: hangi fatura / hangi okuma.
+        // The subject of an objection is required: which invoice / which reading.
         if (type == ComplaintType.InvoiceObjection && invoiceId is null) throw new ArgumentException("An invoice objection needs the invoice.", nameof(invoiceId));
         if (type == ComplaintType.ReadingObjection && readingId is null) throw new ArgumentException("A reading objection needs the reading.", nameof(readingId));
 
@@ -86,7 +87,7 @@ public sealed class Complaint
         };
     }
 
-    // İncelemeye al (ya da başka yetkiliye devret).
+    // Start the review (or hand it over to someone else).
     public void StartReview(Guid userId)
     {
         if (IsClosed) throw new InvalidOperationException($"A complaint that is {Status} cannot be reviewed.");

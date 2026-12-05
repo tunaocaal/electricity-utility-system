@@ -5,15 +5,14 @@ using Kcetas.Subscriptions.Domain;
 
 namespace Kcetas.DevSeed;
 
-// Bellekte demo verisi üretir (veritabanına dokunmaz). Sabit seed: her çalıştırmada aynı veri.
-//
-// Her abone için: 1 tüketim noktası (Kayseri ilçeleri) + 1 sayaç + 1 aktif sözleşme (2026-01-01'den),
-// her ayın başında 1 okuma (ilk endeks + 11 rutin) ve her dönem için 1 onaylı fatura (4-5 kalem).
-// Son birkaç fatura bazı abonelerde ödenmemiş: gecikme / kesme adayı raporları dolu görünsün.
-// Bütün kayıtlar açıkça demo: soyad ve adreste "[DEMO]", sayaç seri numarası "DEMO-" (GUV-REQ-03).
+// Generates demo data in memory (does not touch the database). Fixed seed: the same data on every run.
+// || For every subscriber: 1 consumption point (Kayseri districts) + 1 meter + 1 active contract (from 2026-01-01),
+// 1 reading at the start of every month (initial index + 11 routine) and 1 approved invoice per period (4-5 lines).
+// The last few invoices are unpaid for some subscribers, so the overdue / disconnection candidate reports have data.
+// Every record is clearly demo: "[DEMO]" in the last name and address, meter serial numbers start with "DEMO-" (GUV-REQ-03).
 internal static class DemoGenerator
 {
-    // Parametre tablosundaki billing.due_days varsayılanı (demo verisi geçmişe dönük, sabit yeterli).
+    // Default of billing.due_days in the parameter table (the demo data is historical, a constant is enough).
     private const int DemoDueDays = 15;
 
     public const string Marker = "[DEMO]";
@@ -23,7 +22,7 @@ internal static class DemoGenerator
     private static readonly string[] Neighborhoods = ["Sahabiye", "Gevhernesibe", "Mevlana", "Fevzioğlu", "Talas Merkez", "Erciyesevler", "Esenyurt", "Battalgazi", "Hürriyet", "Kocasinan Merkez"];
 
     public static readonly DateOnly Start = new(2026, 1, 1);
-    public const int Months = 11;   // Şubat..Aralık okumaları -> 11 fatura
+    public const int Months = 11;   // February..December readings -> 11 invoices
 
     public static DemoPlan Generate(int count, int seed)
     {
@@ -51,16 +50,16 @@ internal static class DemoGenerator
 
             var subscriptionId = Guid.CreateVersion7();
             var readings = new List<DemoReading>();
-            var value = Math.Round((decimal)(random.NextDouble() * 5000), 3);   // sayaç başka yerden gelmiş olabilir: rastgele başlangıç
+            var value = Math.Round((decimal)(random.NextDouble() * 5000), 3);   // the meter may have come from elsewhere: random starting value
 
             readings.Add(new DemoReading(Guid.CreateVersion7(), meter.Id, point.Id, "Initial", value, null, null, startAt));
 
-            var monthly = group == ConsumerGroup.Residential ? 220 : 900;    // kWh/ay ortalaması
+            var monthly = group == ConsumerGroup.Residential ? 220 : 900;    // average kWh/month
 
             for (var m = 1; m <= Months; m++)
             {
                 var at = new DateTimeOffset(Start.AddMonths(m).ToDateTime(new TimeOnly(9 + random.Next(8), random.Next(60))), TimeSpan.Zero);
-                // Mevsimsellik: kışın (Ocak-Şubat, Aralık) daha çok tüketim.
+                // Seasonality: more consumption in winter (January-February, December).
                 var season = Start.AddMonths(m).Month is 1 or 2 or 12 ? 1.3 : Start.AddMonths(m).Month is 7 or 8 ? 1.15 : 1.0;
                 var consumption = Math.Round((decimal)(monthly * season * (0.7 + random.NextDouble() * 0.6)), 3);
                 var previous = value;
@@ -68,7 +67,7 @@ internal static class DemoGenerator
                 readings.Add(new DemoReading(Guid.CreateVersion7(), meter.Id, point.Id, "Periodic", value, previous, consumption, at));
             }
 
-            var unpaidFrom = random.NextDouble() < 0.06 ? Months - random.Next(1, 3) : int.MaxValue;   // %6'sının son 1-2 faturası ödenmemiş
+            var unpaidFrom = random.NextDouble() < 0.06 ? Months - random.Next(1, 3) : int.MaxValue;   // the last 1-2 invoices of 6% are unpaid
 
             for (var m = 1; m <= Months; m++)
             {
@@ -94,7 +93,7 @@ internal static class DemoGenerator
         return plan;
     }
 
-    // Kontrol haneleri tutan rastgele TCKN (TurkishIds ile doğrulanır).
+    // A random national id with valid check digits (validated with TurkishIds).
     private static string NationalId(Random random)
     {
         var d = new int[11];

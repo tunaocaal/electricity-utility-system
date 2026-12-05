@@ -498,6 +498,6 @@ $RECYCLE.BIN/
 # Claude Code
 .claude
 
-# Gereksinim/proje dokümanları (Word): repoda değil, yerelde tutulur.
+# Requirement/project documents (Word): kept locally, not in the repository.
 *.docx
 ~$*.docx

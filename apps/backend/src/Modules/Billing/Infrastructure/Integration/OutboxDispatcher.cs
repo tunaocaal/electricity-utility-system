@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Kcetas.Billing.Infrastructure.Integration;
 
-// Zamanı gelmiş bekleyen outbox mesajlarını gönderir ve sonucu işler.
+// Sends the pending outbox messages that are due and processes the results.
 public sealed class OutboxDispatcher(
     BillingDbContext db,
     IIntegrationClient client,
@@ -16,7 +16,7 @@ public sealed class OutboxDispatcher(
 {
     public const int BatchSize = 20;
 
-    // Dönüş: işlenen mesaj sayısı.
+    // Returns: the number of messages processed.
     public async Task<int> DispatchDueAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -24,10 +24,10 @@ public sealed class OutboxDispatcher(
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
-        // FOR UPDATE SKIP LOCKED: API birden fazla kopya çalışırsa (ya da işçi + elle tetikleme aynı anda)
-        // her mesajı tek bir işçi alır; diğeri kilitli satırları atlayıp sıradakine geçer, kimse beklemez.
-        // Not: kilit gönderim boyunca tutuluyor; mock için sorun değil, gerçek ve yavaş bir dış serviste
-        // "önce durumu 'gönderiliyor' yap, kilidi bırak, sonra gönder" yaklaşımı daha uygun olur.
+        // FOR UPDATE SKIP LOCKED: if several copies of the API run (or the worker and a manual trigger at
+        // the same time), each message is taken by one worker; the other skips the locked rows and moves
+        // on, nobody waits. Note: the lock is held during sending; fine for the mock, but for a real and
+        // slow external service "mark as sending, release the lock, then send" is a better approach.
         var batch = await db.Outbox
             .FromSql($"""
                 SELECT * FROM billing.integration_outbox
@@ -49,7 +49,7 @@ public sealed class OutboxDispatcher(
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                // Beklenmeyen hata (ağ koptu vs.): geçici say, tekrar denensin.
+                // Unexpected error (network dropped etc.): treat as transient so it is retried.
                 result = IntegrationResult.Fail("EXCEPTION", e.Message, transient: true);
             }
 
@@ -75,7 +75,7 @@ public sealed class OutboxDispatcher(
             }
         }
 
-        // Mesaj durumu + fatura durumu tek transaction.
+        // Message status + invoice status in one transaction.
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 

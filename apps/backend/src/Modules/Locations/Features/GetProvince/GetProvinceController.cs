@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Locations.Features.GetProvince;
 
-// GET /provinces/{id} -> tek il (id = plaka kodu). Yoksa 404.
+// GET /provinces/{id} -> a single province (id = plate code). 404 if not found.
 [ApiController]
 [Route("provinces")]
 public class GetProvinceController(LocationsDbContext db) : ControllerBase
 {
-    // {id:int} -> adresteki değer sayı değilse (/provinces/abc) bu metot hiç çalışmaz, 404 döner.
+    // {id:int} -> if the value in the URL is not a number (/provinces/abc) this method never runs and 404 is returned.
     [HttpGet("{id:int}")]
     [ProducesResponseType<ProvinceResponse>(200)]
     public async Task<IActionResult> Get(int id, CancellationToken ct)

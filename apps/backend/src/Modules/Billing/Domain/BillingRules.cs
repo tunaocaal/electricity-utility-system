@@ -1,10 +1,10 @@
 namespace Kcetas.Billing.Domain;
 
-// Faturalama yardımcıları. Vade günü, kesme bekleme süresi ve kesme-bağlama bedeli artık parametre
-// tablosunda (Settings modülü, ISystemParameters).
+// Billing helpers. Due days, the disconnection waiting period and the reconnection fee live in the
+// parameter table (Settings module, ISystemParameters).
 public static class BillingRules
 {
-    // Hafta sonlarını atlayarak iş günü ekle. (Resmi tatiller şimdilik hesapta yok.)
+    // Add business days, skipping weekends. (Public holidays are not taken into account yet.)
     public static DateOnly AddBusinessDays(DateOnly start, int days)
     {
         var date = start;

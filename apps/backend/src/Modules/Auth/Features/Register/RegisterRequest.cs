@@ -3,9 +3,10 @@ using Kcetas.Auth.Domain;
 
 namespace Kcetas.Auth.Features.Register;
 
-// POST /auth/register isteğinin gövdesi (JSON): { "email": "...", "password": "...", "role": "Staff" }
-// Attribute'lar [ApiController] tarafından otomatik kontrol edilir: kural bozulursa
-// controller metodu hiç çalışmaz, alan alan hata listesiyle 400 döner.
+// Body of the POST /auth/register request (JSON):
+//   { "email": "...", "password": "...", "role": "Staff" }
+// [ApiController] checks the attributes automatically: if a rule is broken the controller method never runs
+// and 400 is returned with a per-field error list.
 public sealed record RegisterRequest(
     [Required, EmailAddress, MaxLength(User.EmailMaxLength)]
     string Email,
@@ -13,5 +14,5 @@ public sealed record RegisterRequest(
     [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)]
     string Password,
 
-    // Verilmezse Staff. Tanımsız bir değer ("Boss") JSON okunurken 400 olur.
+    // Staff when omitted. An undefined value ("Boss") gives 400 while reading the JSON.
     UserRole Role = UserRole.Staff);

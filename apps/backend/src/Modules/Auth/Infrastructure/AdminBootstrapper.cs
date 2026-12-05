@@ -9,10 +9,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Kcetas.Auth.Infrastructure;
 
-// Tavuk-yumurta sorunu: kullanıcıyı sadece admin oluşturabilir, peki ilk admini kim oluşturur?
-// Cevap: uygulama açılırken bu sınıf. Veritabanında HİÇ Admin yoksa .env'deki
-// ADMIN_EMAIL + ADMIN_PASSWORD ile bir tane oluşturur. En az bir Admin varsa hiçbir şey yapmaz:
-// .env'deki e-posta değişse bile ikinci bir admin açılmaz, mevcut adminin şifresi de değişmez.
+// Chicken-and-egg problem: only an admin can create users, so who creates the first admin?
+// Answer: this class, at startup. If there is NO Admin in the database it creates one from
+// ADMIN_EMAIL + ADMIN_PASSWORD in .env. If at least one Admin exists it does nothing: even if
+// the email in .env changes no second admin is created, and the existing admin's password does
+// not change.
 public sealed class AdminBootstrapper(
     IServiceScopeFactory scopes,
     IConfiguration configuration,
@@ -22,8 +23,8 @@ public sealed class AdminBootstrapper(
 {
     public async Task StartAsync(CancellationToken ct)
     {
-        // Hosted service uygulama boyunca yaşar (singleton); DbContext ise kısa ömürlü (scoped).
-        // Bu yüzden DbContext'i kendi açtığımız bir scope'tan alıyoruz.
+        // A hosted service lives as long as the application (singleton); a DbContext is
+        // short-lived (scoped). So the DbContext comes from a scope we open ourselves.
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
 
@@ -35,8 +36,8 @@ public sealed class AdminBootstrapper(
         var email = configuration["ADMIN_EMAIL"];
         var password = configuration["ADMIN_PASSWORD"];
 
-        // Admin yok ve oluşturacak bilgi de yok: uygulama çalışsın ama durumu yüksek sesle söyle,
-        // çünkü bu hâlde kimse kullanıcı oluşturamaz.
+        // No admin and nothing to create one from: let the application run but say so loudly,
+        // because in this state nobody can create users.
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
             logger.LogWarning("There is no admin user and ADMIN_EMAIL/ADMIN_PASSWORD are not set: nobody can create users.");
@@ -50,8 +51,9 @@ public sealed class AdminBootstrapper(
 
         var normalized = email.Trim().ToLowerInvariant();
 
-        // Bu e-posta Staff olarak zaten kayıtlıysa onu sessizce Admin yapmayız (yetki yükseltme
-        // bilinçli bir karar olmalı); ADMIN_EMAIL'i başka bir adresle değiştirmek gerekir.
+        // If this email is already registered as Staff we do not silently make it Admin
+        // (privilege escalation must be a deliberate decision); ADMIN_EMAIL has to be changed
+        // to another address.
         if (await db.Users.AnyAsync(x => x.Email == normalized, ct))
         {
             logger.LogWarning("There is no admin user, but {Email} already exists as a non-admin. Set ADMIN_EMAIL to another address.", normalized);

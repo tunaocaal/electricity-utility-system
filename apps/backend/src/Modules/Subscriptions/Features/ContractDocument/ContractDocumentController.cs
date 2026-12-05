@@ -12,9 +12,10 @@ namespace Kcetas.Subscriptions.Features.ContractDocument;
 
 public sealed record ContractDocumentResponse(Guid DocumentId, string FileName, string DownloadUrl);
 
-// POST /subscriptions/{id}/contract-document -> sözleşme çıktısını üretir ve belgelere arşivler (ABN-REQ-05).
-// Her çağrı yeni bir belge: sözleşme değiştikçe (güvence ödendi, aktifleşti) hangi anki hâlinin verildiği saklanır.
-// Belge TCKN / VKN içerir: sadece kişisel veri yetkisi olan roller üretir ve indirir.
+// POST /subscriptions/{id}/contract-document -> generates the contract document and archives it in documents
+// (ABN-REQ-05). Every call is a new document: as the contract changes (deposit paid, activated) it is kept which
+// version was handed out. The document contains the national id / tax number: only roles with personal data rights
+// can generate and download it.
 [ApiController]
 [Route("subscriptions/{id:guid}/contract-document")]
 [Authorize]

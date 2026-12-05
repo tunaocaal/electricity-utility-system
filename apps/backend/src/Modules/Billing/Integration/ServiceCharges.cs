@@ -13,7 +13,7 @@ internal sealed class ServiceCharges(BillingDbContext db, ISystemParameters para
     {
         if (await db.ServiceCharges.AnyAsync(x => x.SourceWorkOrderId == workOrderId, ct))
         {
-            return;   // bu iş emrinin bedeli zaten eklendi
+            return;   // the charge for this work order was already added
         }
 
         db.ServiceCharges.Add(ServiceCharge.Create(subscriptionId, ServiceChargeType.ReconnectionFee,
@@ -25,7 +25,7 @@ internal sealed class ServiceCharges(BillingDbContext db, ISystemParameters para
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            db.ChangeTracker.Clear();   // aynı anda başka bir çağrı ekledi
+            db.ChangeTracker.Clear();   // another call added it at the same time
         }
     }
 }

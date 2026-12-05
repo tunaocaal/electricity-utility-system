@@ -1,11 +1,10 @@
-# Kcetas için yerel geliştirme servisleri.
-# Değerler kökteki .env dosyasından okunur (şablonu: .env.example).
-#
-#   docker compose up -d     başlat (db + pgAdmin + migration + API)
-#   docker compose up -d db  sadece veritabanı (API'yi dotnet run ile çalıştırırken)
-#   docker compose ps        durum (db "healthy" olmalı)
-#   docker compose down      durdur (veri volume'da kalır)
-#   docker compose down -v   durdur ve veriyi SİL
+# Local development services for Kcetas.
+# Values are read from the .env file at the root (template: .env.example).
+# ||   docker compose up -d     start (db + pgAdmin + migration + API)
+#   docker compose up -d db  database only (when running the API with dotnet run)
+#   docker compose ps        status (db should be "healthy")
+#   docker compose down      stop (data stays in the volume)
+#   docker compose down -v   stop and DELETE the data
 
 services:
   # ================= PostgreSQL =================
@@ -13,26 +12,26 @@ services:
     image: postgres:18
     restart: unless-stopped
     environment:
-      # ":?" -> değer .env'de yoksa compose hata verip durur, boş şifreyle açılmaz.
+      # ":?" -> if the value is missing from .env, compose fails instead of starting with an empty password.
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB .env dosyasında tanımlı olmalı}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER .env dosyasında tanımlı olmalı}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env dosyasında tanımlı olmalı}
     ports:
-      # Sadece bu makineden erişilir; ağdaki diğer cihazlar bağlanamaz.
+      # Reachable from this machine only; other devices on the network cannot connect.
       - "127.0.0.1:5432:5432"
     volumes:
-      # Postgres 18'den itibaren bağlama yolu /var/lib/postgresql (eskiden .../data).
+      # From Postgres 18 the mount path is /var/lib/postgresql (previously .../data).
       - pgdata:/var/lib/postgresql
     healthcheck:
-      # Konteyner içinde çalışır; $$ -> compose'un değil kabuğun değişkeni.
+      # Runs inside the container; $$ -> a shell variable, not a compose one.
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   # ================= pgAdmin =================
-  # Tarayıcıdan: http://localhost:5050
-  # Sunucu eklerken Host = "db" (konteyner adı), localhost DEĞİL.
+  # From the browser: http://localhost:5050
+  # When adding the server use Host = "db" (the container name), NOT localhost.
   pgadmin:
     image: dpage/pgadmin4:9
     restart: unless-stopped
@@ -40,30 +39,30 @@ services:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?PGADMIN_EMAIL .env dosyasında tanımlı olmalı}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?PGADMIN_PASSWORD .env dosyasında tanımlı olmalı}
     ports:
-      # db gibi sadece bu makineden erişilir.
+      # Like db, reachable from this machine only.
       - "127.0.0.1:5050:80"
     volumes:
-      # Kayıtlı sunucular ve ayarlar konteyner silinince kaybolmasın.
+      # Saved servers and settings survive deleting the container.
       - pgadmin-data:/var/lib/pgadmin
     depends_on:
       db:
         condition: service_healthy
 
-  # ================= Migration (tek seferlik) =================
-  # API imajı --migrate ile çalışır: bütün modüllerin migration'larını uygular ve çıkar.
+  # ================= Migration (one-off) =================
+  # Runs the API image with --migrate: applies the migrations of every module and exits.
   migrate:
     build: ./apps/backend
     command: ["--migrate"]
     env_file: .env
     environment:
-      POSTGRES_HOST: db          # compose ağında veritabanının adı
+      POSTGRES_HOST: db          # the database's name on the compose network
     depends_on:
       db:
         condition: service_healthy
     restart: "no"
 
   # ================= API =================
-  # http://localhost:8080/scalar (Development'ta). Sadece bu makineden erişilir.
+  # http://localhost:8080/scalar (in Development). Reachable from this machine only.
   api:
     build: ./apps/backend
     env_file: .env

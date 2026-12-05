@@ -37,12 +37,12 @@ public sealed record ComplaintResponse(
             c.DueDate, c.IsOverdue(today), c.AssignedToUserId, c.Resolution, c.CreatedAt, c.CreatedByUserId, c.ResolvedAt, c.ResolvedByUserId);
 }
 
-// İtiraz / şikâyet kayıtları.
-//   POST /complaints                  kaydet (müşteri temsilcisi, faturalama uzmanı)
+// Objection / complaint records.
+//   POST /complaints                  record (customer representative, billing specialist)
 //   GET  /complaints?status=&type=&subscriberId=&overdue=
 //   GET  /complaints/{id}
-//   POST /complaints/{id}/review      incelemeye al
-//   POST /complaints/{id}/close       { accepted, resolution } -> aboneye zorunlu bilgilendirme
+//   POST /complaints/{id}/review      start the review
+//   POST /complaints/{id}/close       { accepted, resolution } -> mandatory notice to the subscriber
 [ApiController]
 [Route("complaints")]
 [Authorize(Policy = AuthPolicies.ViewComplaints)]
@@ -184,7 +184,7 @@ public class ComplaintsController(
         complaint.Close(request.Accepted!.Value, request.Resolution, userId, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
 
-        // Sonuç aboneye bildirilir (zorunlu bilgilendirme). Gerekçe metni SMS'e girmez: kişisel/uzun olabilir.
+        // The outcome is sent to the subscriber (mandatory notice). The resolution text is not put in the SMS: it may be personal/long.
         var result = complaint.Status == ComplaintStatus.Resolved ? "haklı bulunmuştur" : "incelenmiş ve reddedilmiştir";
         await notifier.NotifyAsync(new NotificationRequest(complaint.SubscriberId, NotificationKind.ComplaintResolved, complaint.Id,
             string.Create(Tr, $"{complaint.Number} numaralı başvurunuz {result}. Ayrıntı için çağrı merkezimizi arayabilirsiniz."),

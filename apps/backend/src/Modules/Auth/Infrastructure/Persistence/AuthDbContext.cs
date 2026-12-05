@@ -22,18 +22,18 @@ public class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbContext(
 
             entity.HasKey(x => x.Id);
 
-            // Guid'i biz üretiyoruz (User.Create), veritabanı değil.
+            // We generate the Guid (User.Create), not the database.
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.Email).HasColumnName("email").HasMaxLength(User.EmailMaxLength).IsRequired();
             entity.Property(x => x.PasswordHash).HasColumnName("password_hash").IsRequired();
-            // Enum sayı (0, 1) olarak değil adıyla ("Admin", "Staff") saklansın: tabloya bakınca okunur,
-            // enum'a yeni değer eklenince sıra kayması eski kayıtları bozmaz.
+            // Store the enum by name ("Admin", "Staff"), not as a number (0, 1): the table is readable,
+            // and adding an enum value cannot shift the order and break old rows.
             entity.Property(x => x.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(30);
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.FailedLoginCount).HasColumnName("failed_login_count");
             entity.Property(x => x.LockoutEndsAt).HasColumnName("lockout_ends_at");
 
-            // Aynı e-postayla iki kullanıcı olamaz.
+            // No two users with the same email.
             entity.HasIndex(x => x.Email).IsUnique();
         });
 
@@ -51,10 +51,10 @@ public class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbContext(
             entity.Property(x => x.ExpiresAt).HasColumnName("expires_at");
             entity.Property(x => x.RevokedAt).HasColumnName("revoked_at");
 
-            // Her istekte hash ile aranıyor; aynı hash iki kez olamaz.
+            // Looked up by hash on every request; the same hash cannot appear twice.
             entity.HasIndex(x => x.TokenHash).IsUnique();
 
-            // Kullanıcı silinirse oturumları da silinsin.
+            // When a user is deleted, delete their sessions too.
             entity.HasOne<User>()
                 .WithMany()
                 .HasForeignKey(x => x.UserId)

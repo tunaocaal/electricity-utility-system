@@ -3,10 +3,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-// Controller'ların yakalamadığı her hata buraya gelir ve RFC 9457 ProblemDetails olarak döner.
-// Domain kuralları normalde controller'da 400/409'a çevriliyor; buraya kaçan kural ihlali de 500 değil
-// anlamlı bir koda dönüşsün. Gerçekten beklenmeyen hatada iç ayrıntı dışarı verilmez (sadece traceId):
-// geliştirme ortamında ayrıntı eklenir.
+// Every exception the controllers do not catch ends up here and is returned as RFC 9457
+// ProblemDetails. Controllers normally turn domain rule violations into 400/409; a rule violation that
+// slips through should also map to a meaningful code, not 500. For a truly unexpected error no
+// internal detail leaks out (only the traceId); in development the detail is included.
 internal sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetails,
     IHostEnvironment environment,
@@ -41,7 +41,7 @@ internal sealed class GlobalExceptionHandler(
         {
             Status = status,
             Title = title,
-            // 4xx'te mesaj kullanıcıya yöneliktir (kural ihlali); 500'de ayrıntı sadece geliştirmede.
+            // For 4xx the message is meant for the user (a rule violation); for 500 the detail is shown in development only.
             Detail = status < 500 || environment.IsDevelopment() ? exception.Message : null
         };
 

@@ -2,8 +2,8 @@ using Kcetas.Locations.Domain;
 
 namespace Kcetas.Locations.Infrastructure.Persistence.Seed;
 
-// Türkiye'nin 81 ili; Id = plaka kodu.
-// LocationsDbContext bunu HasData ile modele verir, EF Core da bir migration'la tabloya yazar.
+// The 81 provinces of Türkiye; Id = plate code. LocationsDbContext gives this to the model
+// with HasData, and EF Core writes it to the table with a migration.
 public static class ProvinceSeed
 {
     public static readonly Province[] All =

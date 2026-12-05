@@ -5,19 +5,19 @@ namespace Kcetas.Billing.Domain;
 
 public enum PrintFormat
 {
-    Thermal,   // saha cihazının termal yazıcısı (düz metin)
+    Thermal,   // the field device's thermal printer (plain text)
     Pdf        // PDF (mock: dosya yolu)
 }
 
 public enum DeliveryChannel
 {
     HandedToSubscriber,  // aboneye elden
-    LeftAtPremises,      // adrese bırakıldı (kapı / posta kutusu)
-    Email                // e-posta ile
+    LeftAtPremises,      // left at the address (door / mailbox)
+    Email                // by email
 }
 
-// Saha fatura çıktısı logu (gereksinim 6.3): belge kime, ne zaman, hangi cihazla, hangi kanalla teslim edildi.
-// Aynı faturanın ikinci ve sonraki çıktılarında gerekçe zorunlu.
+// Field invoice print log (requirement 6.3): to whom, when, with which device and through which channel the
+// document was delivered. A reason is required for the second and later prints of the same invoice.
 public sealed class InvoicePrint
 {
     public const int DeviceIdMaxLength = 50;
@@ -31,7 +31,7 @@ public sealed class InvoicePrint
     public string DeviceId { get; private set; } = "";
     public string? Reason { get; private set; }
 
-    // Cihazdaki çıktı anı (çevrimdışı alınıp sonra senkronize edilebilir) ve sunucuya geliş anı.
+    // When it was printed on the device (it can be printed offline and synced later) and when it reached the server.
     public DateTimeOffset PrintedAt { get; private set; }
     public DateTimeOffset RecordedAt { get; private set; }
     public Guid PrintedByUserId { get; private set; }
@@ -75,7 +75,7 @@ public sealed class InvoicePrint
         };
     }
 
-    // Termal yazıcı için 32 karakterlik düz metin. KVKK: TCKN / VKN, telefon YOK (6.3).
+    // 32-character plain text for the thermal printer. KVKK: NO national id / tax number or phone (6.3).
     public static string RenderThermal(Invoice i, int copyNumber)
     {
         var tr = CultureInfo.GetCultureInfo("tr-TR");
@@ -83,7 +83,7 @@ public sealed class InvoicePrint
         var sb = new StringBuilder();
 
         void Line(string text = "") => sb.AppendLine(text.Length > width ? text[..width] : text);
-        // Sağa yaslı değer; iki parça sığmazsa değer alt satıra iner (PadLeft'e negatif genişlik verilmesin).
+        // Right-aligned value; if both parts do not fit, the value moves to the next line (no negative width for PadLeft).
         void Pair(string left, string? right)
         {
             right ??= "-";
@@ -117,7 +117,7 @@ public sealed class InvoicePrint
         return sb.ToString();
     }
 
-    // Termal yazıcıların çoğu Türkçe karakter basamaz.
+    // Most thermal printers cannot print Turkish characters.
     private static string Ascii(string text) => text
         .Replace('ı', 'i').Replace('İ', 'I').Replace('ş', 's').Replace('Ş', 'S').Replace('ğ', 'g').Replace('Ğ', 'G')
         .Replace('ü', 'u').Replace('Ü', 'U').Replace('ö', 'o').Replace('Ö', 'O').Replace('ç', 'c').Replace('Ç', 'C');

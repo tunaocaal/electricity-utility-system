@@ -4,18 +4,18 @@ using Microsoft.Extensions.Logging;
 
 namespace Kcetas.Billing.Infrastructure.Integration;
 
-// GİB / ERP taklidi (gereksinim ENT-05 senaryoları). Davranışı çalışırken değiştirilebilir
-// (POST /integrations/mock/scenario, sadece Development).
+// GİB / ERP imitation (requirement ENT-05 scenarios). Its behaviour can be changed at
+// runtime (POST /integrations/mock/scenario, Development only).
 public enum MockScenario
 {
     Success,            // kabul
-    SchemaError,        // kalıcı: belge şemaya uymuyor
-    RecipientNotFound,  // kalıcı: alıcı GİB'de kayıtlı değil
-    Timeout,            // geçici: tekrar denenir
-    FailTwiceThenOk     // her anahtar için ilk 2 deneme zaman aşımı, 3. kabul (retry'ı görmek için)
+    SchemaError,        // permanent: the document does not match the schema
+    RecipientNotFound,  // permanent: the recipient is not registered with GİB
+    Timeout,            // transient: retried
+    FailTwiceThenOk     // the first 2 attempts per key time out, the 3rd is accepted (to see the retry)
 }
 
-// Singleton: senaryo ve "daha önce gördüğüm anahtarlar" uygulama boyunca bellekte.
+// Singleton: the scenario and "keys I have seen" stay in memory for the application's lifetime.
 public sealed class MockIntegrationClient(ILogger<MockIntegrationClient> logger) : IIntegrationClient
 {
     private readonly ConcurrentDictionary<string, string> _accepted = new();
@@ -30,8 +30,8 @@ public sealed class MockIntegrationClient(ILogger<MockIntegrationClient> logger)
         logger.LogInformation("Mock {Target} {Kind} correlation={CorrelationId} key={Key} attempt={Attempt} scenario={Scenario}",
             request.Target, request.Kind, request.CorrelationId, request.IdempotencyKey, attempt, Scenario);
 
-        // Mükerrer belge (ENT-05): aynı anahtar daha önce kabul edildiyse karşı taraf yine AYNI referansı döner.
-        // Bu sayede "gönderildi ama cevabı alamadık, tekrar yolladık" durumu çift fatura üretmez.
+        // Duplicate document (ENT-05): if the same key was accepted before, the other side returns the SAME
+        // reference again. So "sent but we never got the answer, sent again" does not produce a double invoice.
         if (_accepted.TryGetValue(request.IdempotencyKey, out var existing))
         {
             return Task.FromResult(IntegrationResult.Ok(existing));

@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kcetas.Documents;
 
-// Belgeler: fotoğraf, tutanak, başvuru belgesi, sözleşme çıktısı. Sahibi olan kayıtları tanımaz (IDocumentOwner).
+// Documents: photos, field reports, application documents, contract documents. Does not know the owning records (IDocumentOwner).
 public static class DocumentsModule
 {
     public static IMvcBuilder AddDocumentsModule(this IMvcBuilder mvc, string connectionString)

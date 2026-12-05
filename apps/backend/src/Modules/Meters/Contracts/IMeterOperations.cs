@@ -1,28 +1,28 @@
 namespace Kcetas.Meters.Contracts;
 
-// Saha iş emirlerinin (WorkOrders) sonuçlarını Meters'a işlemesi için komutlar.
-// Her komut Meters içinde TEK transaction'dır ve iş emri Id'siyle IDEMPOTENT'tir: aynı iş emri
-// ikinci kez gelirse hiçbir şey yapılmaz, AlreadyApplied döner. Neden gerekli: WorkOrders önce
-// burayı çağırıp sonra kendi kaydını yazıyor; arada hata olursa tekrar denendiğinde sayaç iki kez
-// takılmaya / endeks iki kez yazılmaya çalışılmasın.
+// Commands for work orders (WorkOrders) to apply their results to Meters. Each command is a
+// SINGLE transaction inside Meters and IDEMPOTENT by work order Id: if the same work order comes
+// again nothing is done and AlreadyApplied is returned. Why: WorkOrders calls this first and then
+// saves its own record; if something fails in between, a retry must not install the meter twice /
+// write the index twice.
 public interface IMeterOperations
 {
-    // Bağlama: depodaki sayacı tak + mühür + ilk endeks (Initial).
+    // Installation: install the meter from stock + seal + initial index (Initial).
     Task<MeterOperationResult> InstallAsync(InstallMeterCommand command, CancellationToken ct);
 
-    // Sökme: son endeks (Final) + sök.
+    // Removal: final index (Final) + remove.
     Task<MeterOperationResult> RemoveAsync(RemoveMeterCommand command, CancellationToken ct);
 
-    // Değişim: eski sayacın son endeksi + sök, yeni sayacı tak + mühür + ilk endeks (ikisi de MeterChange).
+    // Replacement: final index of the old meter + remove, install the new meter + seal + initial index (both MeterChange).
     Task<MeterOperationResult> ReplaceAsync(ReplaceMeterCommand command, CancellationToken ct);
 
-    // Kesme: kesme anındaki endeks (Disconnection) + mühür (SAH-03).
+    // Disconnection: the index at the moment of disconnection (Disconnection) + seal (SAH-03).
     Task<MeterOperationResult> RecordDisconnectionAsync(DisconnectionCommand command, CancellationToken ct);
 
-    // Son okuma (fesih, ABN-06): Final tipinde okuma; sayaç yerinde kalır.
+    // Final reading (termination, ABN-06): a Final reading; the meter stays in place.
     Task<MeterOperationResult> RecordFinalReadingAsync(FinalReadingCommand command, CancellationToken ct);
 
-    // Açma: sayaca yeni mühür. Aynı mühürle tekrar çağrılabilir (doğası gereği idempotent).
+    // Reconnection: a new seal on the meter. Can be called again with the same seal (idempotent by nature).
     Task<MeterOperationResult> ResealAsync(Guid consumptionPointId, string sealNumber, CancellationToken ct);
 }
 
@@ -46,12 +46,12 @@ public sealed record ReplaceMeterCommand(
 public enum MeterOperationStatus
 {
     Done,
-    AlreadyApplied,      // bu iş emri zaten işlenmiş: başarı say
+    AlreadyApplied,      // this work order was already applied: treat as success
     MeterNotFound,
     MeterNotInStock,
     PointAlreadyHasMeter,
     NoMeterAtPoint,
-    InvalidReading       // örn. son endeks önceki okumadan küçük; Error'da ayrıntı
+    InvalidReading       // e.g. the final index is lower than the previous reading; details in Error
 }
 
 public sealed record MeterOperationResult(MeterOperationStatus Status, string? Error = null)

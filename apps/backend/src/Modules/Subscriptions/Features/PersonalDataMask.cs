@@ -1,13 +1,13 @@
 namespace Kcetas.Subscriptions.Features;
 
-// KVKK (gereksinim ABN-04, 7.2): kişisel veriyi görme yetkisi olmayana maskeli göster.
-// Maskeleme sadece GÖSTERİMDE: veritabanında tam değer durur.
+// KVKK (requirements ABN-04, 7.2): show personal data masked to users without the
+// right to see it. Masking is only for DISPLAY: the database holds the full value.
 public static class PersonalDataMask
 {
     // "10000000146" -> "10*******46"
     public static string? Id(string? value) => KeepEnds(value, 2, 2);
 
-    // "0352 111 22 33" -> "**********33": sadece son 2 rakam görünsün (yazım biçimi de gizlenir).
+    // "0352 111 22 33" -> "**********33": only the last 2 digits are visible (the format is hidden too).
     public static string? Phone(string? value)
     {
         if (value is null) return null;
@@ -23,7 +23,7 @@ public static class PersonalDataMask
         return at <= 0 ? "***" : value[0] + "***" + value[at..];
     }
 
-    // Serbest metin adres: tamamen gizli.
+    // Free-text address: fully hidden.
     public static string? Text(string? value) => value is null ? null : "***";
 
     private static string? KeepEnds(string? value, int head, int tail)

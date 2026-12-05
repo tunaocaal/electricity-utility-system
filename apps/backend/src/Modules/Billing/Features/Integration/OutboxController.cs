@@ -24,11 +24,11 @@ public sealed record OutboxMessageResponse(
 
 public sealed record MockScenarioRequest([Required] MockScenario? Scenario);
 
-// Entegrasyon izleme (gereksinim 2.1: Admin, entegrasyon/BT yöneticisi):
+// Integration monitoring (requirement 2.1: Admin, integration/IT administrator):
 //   GET  /integrations/outbox?status=&target=&invoiceId=
-//   POST /integrations/outbox/{id}/retry   -> manuel müdahale bekleyeni baştan dene
-//   POST /integrations/outbox/dispatch     -> işçiyi beklemeden şimdi gönder
-//   POST /integrations/mock/scenario       -> mock GİB davranışı (sadece Development)
+//   POST /integrations/outbox/{id}/retry   -> retry a message waiting for manual intervention
+//   POST /integrations/outbox/dispatch     -> send now without waiting for the worker
+//   POST /integrations/mock/scenario       -> mock GİB behaviour (Development only)
 [ApiController]
 [Route("integrations")]
 [Authorize(Policy = AuthPolicies.ManageIntegrations)]
@@ -97,7 +97,7 @@ public class OutboxController(
     [HttpPost("mock/scenario")]
     public IActionResult SetMockScenario(MockScenarioRequest request)
     {
-        // Üretimde mock'un davranışını değiştiren bir uç olmamalı.
+        // Production must not have an endpoint that changes the mock's behaviour.
         if (!environment.IsDevelopment()) return NotFound();
 
         mock.Scenario = request.Scenario!.Value;

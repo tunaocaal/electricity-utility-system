@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kcetas.Settings;
 
-// İşletme parametreleri (gereksinim 10.2): vade, kesme bekleme süresi, bedeller, eşikler, deneme sayısı.
+// Operating parameters (requirement 10.2): due days, disconnection waiting period, fees, thresholds, retry count.
 public static class SettingsModule
 {
     public static IMvcBuilder AddSettingsModule(this IMvcBuilder mvc, string connectionString)

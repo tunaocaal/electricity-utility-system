@@ -1,4 +1,4 @@
 namespace Kcetas.Locations.Features;
 
-// API'den dışarı çıkan ilçe (entity'yi değil bunu döndürürüz, bkz. ProvinceResponse).
+// The district as it leaves the API (we return this, not the entity; see ProvinceResponse).
 public sealed record DistrictResponse(int Id, int ProvinceId, string Name);

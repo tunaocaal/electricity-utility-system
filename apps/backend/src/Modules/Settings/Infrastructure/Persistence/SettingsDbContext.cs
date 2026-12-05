@@ -25,7 +25,7 @@ public class SettingsDbContext(DbContextOptions<SettingsDbContext> options) : Db
             entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             entity.Property(x => x.UpdatedByUserId).HasColumnName("updated_by_user_id");
 
-            // Varsayılan değerler migration ile gelir: tablo hiçbir zaman boş değil.
+            // Default values come with the migration: the table is never empty.
             entity.HasData(ParameterKeys.All.Select(d => new { d.Key, Value = d.Default }));
         });
     }

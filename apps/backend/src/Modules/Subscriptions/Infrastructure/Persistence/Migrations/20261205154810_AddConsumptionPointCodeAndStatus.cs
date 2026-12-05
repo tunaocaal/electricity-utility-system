@@ -40,8 +40,8 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                 type: "character varying(20)",
                 maxLength: 20,
                 nullable: false,
-                // Elle değiştirildi: mevcut noktalar önce "bağlanabilir" sayılsın; aktif sözleşmesi
-                // olanlar aşağıdaki SQL ile "Active" yapılıyor.
+                // Edited by hand: existing points are "connectable" first; those with an active
+                // contract are made "Active" by the SQL below.
                 defaultValue: "Connectable");
 
             migrationBuilder.AddColumn<string>(
@@ -60,7 +60,7 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                 column: "unique_code",
                 unique: true);
 
-            // Mevcut veri: aktif sözleşmesi olan noktalar Active.
+            // Existing data: points with an active contract are Active.
             migrationBuilder.Sql("""
                 UPDATE subscriptions.consumption_points p
                 SET status = 'Active'

@@ -56,10 +56,10 @@ public class WorkOrdersDbContext(DbContextOptions<WorkOrdersDbContext> options) 
 
             entity.HasIndex(x => x.Number).IsUnique();
 
-            // Personelin "bana atanmış açık işler" listesi.
+            // The staff member's "open jobs assigned to me" list.
             entity.HasIndex(x => new { x.AssignedToUserId, x.Status });
 
-            // Aynı noktada aynı tipte iki AÇIK iş emri olmasın (iki ekip aynı sayacı değiştirmeye gitmesin).
+            // No two OPEN work orders of the same type at the same point (two teams must not go to replace the same meter).
             entity.HasIndex(x => new { x.ConsumptionPointId, x.Type })
                 .IsUnique()
                 .HasFilter("status IN ('Open', 'Assigned', 'InProgress')")

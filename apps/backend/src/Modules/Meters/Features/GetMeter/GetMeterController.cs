@@ -5,13 +5,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Meters.Features.GetMeter;
 
-// GET /meters/{id} -> tek sayaç; yoksa 404.
+// GET /meters/{id} -> a single meter; 404 if not found.
 [ApiController]
 [Route("meters")]
 [Authorize]
 public class GetMeterController(MetersDbContext db) : ControllerBase
 {
-    // {id:guid}: Guid değilse bu metot çalışmaz (404).
+    // {id:guid}: if it is not a Guid this method does not run (404).
     [HttpGet("{id:guid}")]
     [ProducesResponseType<MeterResponse>(200)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)

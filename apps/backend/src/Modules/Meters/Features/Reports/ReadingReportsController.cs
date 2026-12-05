@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Meters.Features.Reports;
 
-// Rapor 11.2-2: okumalar, okunamayan sayaçlar ve nedenleri, anomaliler (RAP-REQ-01/02).
-// GET /reports/readings?from=2026-12-01&to=2027-01-01
+// Report 11.2-2: readings, unreadable meters and their reasons, anomalies
+// (RAP-REQ-01/02). GET /reports/readings?from=2026-12-01&to=2027-01-01
 [ApiController]
 [Route("reports/readings")]
 [Authorize(Policy = AuthPolicies.ViewReports)]
@@ -33,7 +33,7 @@ public class ReadingReportsController(MetersDbContext db) : ControllerBase
         return Ok(new { From = start, To = end, ReadingsByStatus = byStatus, UnreadableByReason = unreadable, Anomalies = anomalies, MetersByStatus = meters });
     }
 
-    // Varsayılan dönem: içinde bulunulan ay.
+    // Default period: the current month.
     internal static (DateTimeOffset Start, DateTimeOffset End) Period(DateOnly? from, DateOnly? to)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);

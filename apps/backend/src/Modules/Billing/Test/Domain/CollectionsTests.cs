@@ -62,9 +62,9 @@ public class CollectionsTests
     }
 
     [Theory]
-    [InlineData("2026-12-07", "2026-12-14")]   // pazartesi + 5 iş günü = pazartesi
-    [InlineData("2026-12-11", "2026-12-18")]   // cuma + 5 = sonraki cuma
-    [InlineData("2026-12-12", "2026-12-18")]   // cumartesi + 5 = cuma
+    [InlineData("2026-12-07", "2026-12-14")]   // Monday + 5 business days = Monday
+    [InlineData("2026-12-11", "2026-12-18")]   // Friday + 5 = next Friday
+    [InlineData("2026-12-12", "2026-12-18")]   // Saturday + 5 = Friday
     public void Business_days_skip_weekends(string start, string expected)
     {
         Assert.Equal(DateOnly.Parse(expected), BillingRules.AddBusinessDays(DateOnly.Parse(start), 5));
@@ -75,7 +75,7 @@ public class CollectionsTests
     {
         var bill = InvoiceCalculator.Calculate(150m, Tariff, [new ExtraCharge(Guid.NewGuid(), "Kesme-bağlama bedeli", 250m)]);
 
-        // enerji 270 + dağıtım 142.50 + bedel 250 ; tüketim v. sadece 412.50'den = 4.13 ; KDV (412.50+4.13+250)*0.2 = 133.326 -> 133.33
+        // energy 270 + distribution 142.50 + charge 250; consumption tax only on 412.50 = 4.13; VAT (412.50+4.13+250)*0.2 = 133.326 -> 133.33
         Assert.Contains(bill.Lines, l => l.Type == InvoiceLineType.ServiceCharge && l.Amount == 250m);
         Assert.Equal(4.13m, bill.Lines.Single(l => l.Type == InvoiceLineType.ConsumptionTax).Amount);
         Assert.Equal(133.33m, bill.Lines.Single(l => l.Type == InvoiceLineType.Vat).Amount);

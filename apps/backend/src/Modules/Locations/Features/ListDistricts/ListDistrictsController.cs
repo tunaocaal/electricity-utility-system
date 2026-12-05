@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Locations.Features.ListDistricts;
 
-// GET /provinces/{provinceId}/districts -> bir ilin ilçeleri, ada göre sıralı.
-// İl yoksa 404; il var ama ilçesi yüklenmemişse boş liste ([]).
+// GET /provinces/{provinceId}/districts -> the districts of a province, sorted
+// by name. 404 if the province does not exist; an empty list ([]) if it exists
+// but has no districts loaded.
 [ApiController]
 [Route("provinces/{provinceId:int}/districts")]
 public class ListDistrictsController(LocationsDbContext db) : ControllerBase

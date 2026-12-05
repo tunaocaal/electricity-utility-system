@@ -2,7 +2,7 @@ using Kcetas.Meters.Domain;
 
 namespace Kcetas.Meters.Features;
 
-// API'den dışarı çıkan sayaç.
+// The meter as it leaves the API.
 public sealed record MeterResponse(
     Guid Id,
     string SerialNumber,

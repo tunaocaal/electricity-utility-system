@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Kcetas.WorkOrders.Features.ListWorkOrders;
 
 // GET /work-orders?status=Assigned&type=MeterReplacement&mine=true&consumptionPointId=...&page=1&pageSize=20
-//   mine=true: bana atanmış olanlar (saha personelinin iş listesi).
+//   mine=true: the ones assigned to me (field staff's task list).
 // GET /work-orders/{id}
 [ApiController]
 [Route("work-orders")]
@@ -44,9 +44,9 @@ public class ListWorkOrdersController(WorkOrdersDbContext db) : ControllerBase
         var total = await query.CountAsync(ct);
 
         var items = await query
-            // Önce acil olanlar, sonra en yeni. Öncelik veritabanında YAZI ("Urgent", "High"...) olarak
-            // durduğu için düz OrderBy(x => x.Priority) alfabetik sıralardı (High en sona düşerdi);
-            // bu yüzden SQL'e CASE olarak çevrilen açık bir sıra veriyoruz.
+            // Urgent ones first, then the newest. Priority is stored as TEXT ("Urgent", "High"...) in
+            // the database, so a plain OrderBy(x => x.Priority) would sort alphabetically (High would
+            // end up last); hence an explicit order that is translated to a SQL CASE.
             .OrderByDescending(x => x.Priority == WorkOrderPriority.Urgent ? 3
                                   : x.Priority == WorkOrderPriority.High ? 2
                                   : x.Priority == WorkOrderPriority.Normal ? 1 : 0)

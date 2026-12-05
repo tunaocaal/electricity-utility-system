@@ -13,8 +13,8 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
             migrationBuilder.AlterDatabase()
                 .Annotation("Npgsql:PostgresExtension:pg_trgm", ",,");
         
-            // Elle eklendi: ILIKE '%...%' araması için trigram (GIN) index'leri. İfade, EF Core'un ürettiği
-            // SQL ile BİREBİR aynı olmalı (COALESCE ... || ' ' || COALESCE ...), yoksa Postgres index'i kullanmaz.
+            // Added by hand: trigram (GIN) indexes for the ILIKE '%...%' search. The expression must be EXACTLY
+            // the SQL EF Core generates (the COALESCE concatenation), otherwise Postgres does not use the index.
             migrationBuilder.Sql("""
                 CREATE INDEX IF NOT EXISTS ix_subscribers_name_trgm ON subscriptions.subscribers
                     USING gin ((COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')) gin_trgm_ops);

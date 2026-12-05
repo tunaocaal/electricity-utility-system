@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Kcetas.Auth.Infrastructure;
 
-// Denetçi (Auditor) rolü için genel kural: okuyabilir, değiştiremez. Her controller'a tek tek
-// [Authorize] yazmak yerine tüm MVC isteklerinde çalışan bir filtre: unutulan bir uç olmaz.
+// A general rule for the Auditor role: can read, cannot change. Instead of writing
+// [Authorize] on every controller, a filter that runs on every MVC request: no endpoint is
+// forgotten.
 public sealed class ReadOnlyRoleFilter : IAuthorizationFilter
 {
     public void OnAuthorization(AuthorizationFilterContext context)
@@ -18,7 +19,7 @@ public sealed class ReadOnlyRoleFilter : IAuthorizationFilter
             return;
         }
 
-        // Kendi oturumunu yönetebilsin (login, refresh, logout).
+        // Can still manage their own session (login, refresh, logout).
         if (request.Path.StartsWithSegments("/auth"))
         {
             return;

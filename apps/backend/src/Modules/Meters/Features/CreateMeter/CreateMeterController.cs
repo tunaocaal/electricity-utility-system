@@ -12,12 +12,12 @@ public sealed record CreateMeterRequest(
     [Required, MaxLength(Meter.SerialNumberMaxLength)] string SerialNumber,
     [MaxLength(Meter.BrandMaxLength)] string? Brand,
     [MaxLength(Meter.ModelMaxLength)] string? Model,
-    // Üst sınır (bu yıl) "bugün"e bağlı olduğu için attribute'la değil Meter.Create içinde kontrol ediliyor.
+    // The upper limit (this year) depends on "today", so it is checked in Meter.Create, not with an attribute.
     [Range(Meter.MinManufactureYear, 9999)] int ManufactureYear,
     [Required] MeterPhase? Phase,
     [Range(0.0001, (double)Meter.MaxMultiplier)] decimal Multiplier = 1);
 
-// POST /meters -> depoya yeni sayaç. Giriş yapmış herkes (Admin, Staff). Seri no varsa 409.
+// POST /meters -> a new meter into stock. Any signed-in user (Admin, Staff). 409 if the serial number exists.
 [ApiController]
 [Route("meters")]
 [Authorize]
@@ -27,7 +27,7 @@ public class CreateMeterController(MetersDbContext db, TimeProvider clock) : Con
     [ProducesResponseType<MeterResponse>(201)]
     public async Task<IActionResult> Create(CreateMeterRequest request, CancellationToken ct)
     {
-        // Modüller arası ilk bağlantı: kullanıcı Id'sini Auth.Contracts'tan okuyoruz.
+        // The first cross-module link: we read the user Id through Auth.Contracts.
         if (User.GetUserId() is not { } userId)
         {
             return Unauthorized();

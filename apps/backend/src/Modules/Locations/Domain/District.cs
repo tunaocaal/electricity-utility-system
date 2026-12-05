@@ -1,7 +1,7 @@
 namespace Kcetas.Locations.Domain;
 
-// Bir ilçe; ProvinceId ile bağlı olduğu ili gösterir.
-// Id'yi biz veririz (plaka * 100 + sıra, örn. 3801), bkz. DistrictSeed.
+// A district; ProvinceId points to its province. We assign the Id (plate code *
+// 100 + sequence, e.g. 3801), see DistrictSeed.
 public sealed class District
 {
     public const int NameMaxLength = 50;
@@ -10,7 +10,7 @@ public sealed class District
     public int ProvinceId { get; private set; }
     public string Name { get; private set; } = "";
 
-    // Sadece EF Core için.
+    // For EF Core only.
     private District() { }
 
     public static District Create(int id, int provinceId, string name)

@@ -1,6 +1,6 @@
 namespace Kcetas.Meters.Domain;
 
-// Bir elektrik sayacı. Seri numarası benzersiz; her yeni sayaç depoda (InStock) başlar.
+// An electricity meter. The serial number is unique; every new meter starts in stock (InStock).
 public sealed class Meter
 {
     public const int SerialNumberMaxLength = 50;
@@ -17,23 +17,24 @@ public sealed class Meter
     public int ManufactureYear { get; private set; }
     public MeterPhase Phase { get; private set; }
 
-    // Çarpan: okunan endeks bununla çarpılınca gerçek tüketim çıkar (akım trafolu sayaçlarda > 1).
+    // Multiplier: the read index times this is the real consumption (> 1 for current-transformer meters).
     public decimal Multiplier { get; private set; }
 
     public MeterStatus Status { get; private set; }
 
-    // Takılı olduğu tüketim noktası (Subscriptions modülü). Sadece Status = Installed iken dolu.
-    // Başka modülün tablosu: yabancı anahtar yok, sadece Id.
+    // The consumption point it is installed at (Subscriptions module). Set only while Status =
+    // Installed. Another module's table: no foreign key, only the Id.
     public Guid? ConsumptionPointId { get; private set; }
     public DateTimeOffset? InstalledAt { get; private set; }
 
-    // Takılırken sayaca vurulan mühürün numarası (müdahale edilirse mühür kırılır). Sadece takılıyken dolu.
+    // Number of the seal put on the meter at installation (tampering breaks the seal). Set only while installed.
     public string? SealNumber { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    // Kaydı oluşturan kullanıcı (Auth modülündeki User.Id). Başka modülün tablosu olduğu için
-    // yabancı anahtar YOK: modüller birbirinin tablolarına bağlanmaz, sadece Id taşır.
+    // The user who created the record (User.Id in the Auth module). Another module's table,
+    // so there is NO foreign key: modules do not link to each other's tables, they only carry
+    // Ids.
     public Guid CreatedByUserId { get; private set; }
 
     private Meter() { }
@@ -49,14 +50,14 @@ public sealed class Meter
         DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(serialNumber);
-        // Seri no karşılaştırması büyük/küçük harf duyarsız olsun: hepsini büyük harfle tut.
+        // Serial number comparison is case-insensitive: store everything upper-case.
         serialNumber = serialNumber.Trim().ToUpperInvariant();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(serialNumber.Length, SerialNumberMaxLength, nameof(serialNumber));
 
         brand = Optional(brand, BrandMaxLength, nameof(brand));
         model = Optional(model, ModelMaxLength, nameof(model));
 
-        // Gelecek yılın sayacı olamaz (yıl sınırı "bugün"e göre, bu yüzden now parametre).
+        // A meter cannot be from next year (the year limit depends on "today", hence the now parameter).
         ArgumentOutOfRangeException.ThrowIfLessThan(manufactureYear, MinManufactureYear);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(manufactureYear, now.Year);
 
@@ -88,7 +89,7 @@ public sealed class Meter
         };
     }
 
-    // Boş/boşluk -> null; değilse kırpılmış ve uzunluğu kontrol edilmiş değer.
+    // Empty/whitespace -> null; otherwise the trimmed value with its length checked.
     private static string? Optional(string? value, int maxLength, string paramName)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -101,7 +102,7 @@ public sealed class Meter
         return value;
     }
 
-    // Depodaki sayacı bir tüketim noktasına tak. Kural burada: sadece depodaki sayaç takılır.
+    // Install a meter from stock at a consumption point. The rule lives here: only a meter in stock can be installed.
     public void Install(Guid consumptionPointId, DateTimeOffset now, string? sealNumber = null)
     {
         sealNumber = string.IsNullOrWhiteSpace(sealNumber) ? null : sealNumber.Trim().ToUpperInvariant();
@@ -123,7 +124,7 @@ public sealed class Meter
         SealNumber = sealNumber;
     }
 
-    // Takılı sayaca yeni mühür (kesme / açma işlemlerinde).
+    // A new seal on the installed meter (disconnection / reconnection).
     public void Reseal(string sealNumber)
     {
         if (Status != MeterStatus.Installed) throw new InvalidOperationException("Only an installed meter can be sealed.");
@@ -133,8 +134,8 @@ public sealed class Meter
         SealNumber = sealNumber;
     }
 
-    // Takılı sayacı sök. Sökülen sayaç depoya değil "Removed" durumuna geçer
-    // (test/kontrol edilmeden yeniden takılmasın).
+    // Remove the installed meter. A removed meter goes to "Removed", not back
+    // to stock (it must not be reinstalled before being tested).
     public void Remove()
     {
         if (Status != MeterStatus.Installed)

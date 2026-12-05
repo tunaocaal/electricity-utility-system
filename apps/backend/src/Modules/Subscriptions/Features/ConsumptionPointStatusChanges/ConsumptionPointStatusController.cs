@@ -8,10 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.ConsumptionPointStatusChanges;
 
-// Tüketim noktasının elle değiştirilen durumları:
+// Manually changed states of a consumption point:
 //   POST /consumption-points/{id}/approve-connection  -> PendingConnection -> Connectable
-//   POST /consumption-points/{id}/close               -> kapat (aktif sözleşme varsa olmaz)
-// Active / Passive geçişleri sözleşme akışından otomatik gelir, burada yok.
+//   POST /consumption-points/{id}/close               -> close (not with an active contract)
+// Active / Passive transitions come automatically from the contract flow, not here.
 [ApiController]
 [Route("consumption-points/{id:guid}")]
 [Authorize]
@@ -24,14 +24,13 @@ public class ConsumptionPointStatusController(SubscriptionsDbContext db, IOpenWo
     [HttpPost("close")]
     public async Task<IActionResult> Close(Guid id, CancellationToken ct)
     {
-        // Gereksinim 4.1.3: kapatırken açık sözleşme kontrol edilir. (Açık iş emri ve ödenmemiş
-        // kapanış faturası kontrolleri o modüller gelince eklenecek.)
+        // Requirement 4.1.3: closing checks for an open contract.
         if (await db.Subscriptions.AnyAsync(x => x.ConsumptionPointId == id && x.Status != SubscriptionStatus.Terminated, ct))
         {
             return Conflict("The consumption point has an open subscription. Terminate it first.");
         }
 
-        // 4.1.3: açık iş emri ve ödenmemiş (kapanış) fatura da kontrol edilir (WorkOrders ve Billing'e soru).
+        // 4.1.3: open work orders and unpaid (closing) invoices are checked too (questions to WorkOrders and Billing).
         if (await workOrders.AnyOpenAtAsync(id, ct))
         {
             return Conflict("The consumption point has an open work order.");
@@ -58,7 +57,7 @@ public class ConsumptionPointStatusController(SubscriptionsDbContext db, IOpenWo
         {
             change(point);
         }
-        // Durum makinesi geçişe izin vermedi (örn. kapalı noktayı onaylamak): 409.
+        // The state machine did not allow the transition (e.g. approving a closed point): 409.
         catch (InvalidOperationException e)
         {
             return Conflict(e.Message);

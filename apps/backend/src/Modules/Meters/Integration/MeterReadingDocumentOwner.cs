@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Meters.Integration;
 
-// Belge yüklenirken sahibin varlık kontrolü (Documents modülü bu modülü tanımaz).
+// Checks that the owner exists when a document is uploaded (the Documents module does not know this module).
 internal sealed class MeterReadingDocumentOwner(MetersDbContext db) : IDocumentOwner
 {
     public DocumentOwnerType Type => DocumentOwnerType.MeterReading;

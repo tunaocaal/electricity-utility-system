@@ -8,8 +8,8 @@ using Npgsql;
 
 namespace Kcetas.Notifications.Integration;
 
-// INotifier: abonenin iletişim bilgisini Subscriptions'a sorar, kanalları seçer, (mock) gönderir ve loglar.
-// Staj projesinde gerçek SMS / e-posta yok (gereksinim 7.1: "mock bildirim logu").
+// INotifier: asks Subscriptions for the subscriber's contact details, picks the channels, sends (mock) and
+// logs. The internship project has no real SMS / email (requirement 7.1: "mock notification log").
 internal sealed class Notifier(
     NotificationsDbContext db,
     ISubscriberContacts contacts,
@@ -28,7 +28,7 @@ internal sealed class Notifier(
         var channels = Notification.ChannelsFor(request.Mandatory, contact.Phone, contact.Email, contact.SmsConsent, contact.EmailConsent);
         var keys = channels.Select(c => Notification.Key(request.Kind, request.RelatedId, c)).ToList();
 
-        // Daha önce gönderilmişse tekrar gönderme (aynı uyarı iki kez SMS olarak gitmesin).
+        // Do not send again if already sent (the same warning must not go out as SMS twice).
         var already = await db.Notifications.Where(x => keys.Contains(x.IdempotencyKey)).Select(x => x.IdempotencyKey).ToListAsync(ct);
 
         var sent = 0;
@@ -38,7 +38,7 @@ internal sealed class Notifier(
         {
             var recipient = channel == NotificationChannel.Sms ? contact.Phone! : contact.Email!;
 
-            // Mock sağlayıcı: gerçek gönderim yerine log.
+            // Mock provider: a log entry instead of a real send.
             logger.LogInformation("Mock {Channel} to subscriber {SubscriberId}: {Kind} {Message}", channel, request.SubscriberId, request.Kind, request.Message);
 
             db.Notifications.Add(Notification.Sent(request.SubscriberId, request.Kind, channel, request.RelatedId,
@@ -52,7 +52,7 @@ internal sealed class Notifier(
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            // Aynı anda başka bir istek aynı bildirimi yazdı: o gönderdi say.
+            // Another request wrote the same notification at the same time: treat it as sent by that one.
             db.ChangeTracker.Clear();
             return new NotifyResult(0, channels.Count);
         }

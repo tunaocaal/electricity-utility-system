@@ -8,10 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Billing.Features.Reports;
 
-// Raporlar 11.2-4, 5, 6, 8:
-//   GET /reports/billing?from=&to=                 -> dönem bazlı tüketim, tutar, tahsilat, çıktı alınan/alınmayan
-//   GET /reports/billing/disconnection-candidates  -> borç nedeniyle kesme adayları
-//   GET /reports/billing/integrations              -> entegrasyon hataları ve retry durumu
+// Reports 11.2-4, 5, 6, 8:
+//   GET /reports/billing?from=&to=                 -> consumption, amount, collections, printed/not printed per period
+//   GET /reports/billing/disconnection-candidates  -> disconnection candidates because of debt
+//   GET /reports/billing/integrations              -> integration errors and retry status
 [ApiController]
 [Route("reports/billing")]
 [Authorize(Policy = AuthPolicies.ViewReports)]
@@ -26,7 +26,7 @@ public class BillingReportsController(BillingDbContext db, ISystemParameters par
 
         var approved = db.Invoices.Where(x => x.Status == InvoiceStatus.Approved && x.IssueDate >= f && x.IssueDate < t);
 
-        // Aylara göre: fatura sayısı, kWh, tutar, tahsil edilen.
+        // Per month: invoice count, kWh, amount, collected.
         var byMonth = await approved
             .GroupBy(x => new { x.IssueDate.Year, x.IssueDate.Month })
             .Select(g => new

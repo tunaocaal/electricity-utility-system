@@ -2,9 +2,10 @@ using Kcetas.Locations.Domain;
 
 namespace Kcetas.Locations.Infrastructure.Persistence.Seed;
 
-// KCETAŞ'ın hizmet bölgesi Kayseri: şimdilik yalnızca Kayseri'nin 16 ilçesi.
-// Id = plaka kodu * 100 + sıra (3801, 3802...): sabit, okunur ve iller arasında çakışmaz.
-// Başka bir ilin ilçeleri gerekirse aynı düzenle buraya eklenir (Sivas için 5801...).
+// KCETAŞ's service area is Kayseri: for now only the 16 districts of Kayseri. Id = plate
+// code * 100 + sequence (3801, 3802...): fixed, readable and never clashes across
+// provinces. Districts of another province are added here the same way (5801... for
+// Sivas).
 public static class DistrictSeed
 {
     private const int Kayseri = 38;

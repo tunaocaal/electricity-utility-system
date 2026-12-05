@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Kcetas.Auth.Infrastructure;
 
-// Süresi dolmuş ya da iptal edilmiş refresh token'ları temizler (her girişte bir satır eklenir; tablo sonsuza
-// kadar büyümesin). Yeniden kullanım tespiti için iptal edilenler bir süre daha tutulur.
+// Deletes expired or revoked refresh tokens (each sign-in adds a row; the table must not grow forever).
+// Revoked ones are kept a while longer for reuse detection.
 public sealed class RefreshTokenCleanup(IServiceScopeFactory scopes, TimeProvider clock, ILogger<RefreshTokenCleanup> logger) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(6);
@@ -15,7 +15,7 @@ public sealed class RefreshTokenCleanup(IServiceScopeFactory scopes, TimeProvide
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // İlk tur açılıştan biraz sonra (açılışı yavaşlatmasın), sonra periyodik.
+        // First run a little after startup (so it does not slow startup down), then periodically.
         await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
         using var timer = new PeriodicTimer(Interval);
 
@@ -27,7 +27,7 @@ public sealed class RefreshTokenCleanup(IServiceScopeFactory scopes, TimeProvide
                 var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
                 var threshold = clock.GetUtcNow() - KeepFor;
 
-                // ExecuteDelete: satırları belleğe çekmeden tek bir DELETE sorgusu.
+                // ExecuteDelete: a single DELETE without loading rows into memory.
                 var deleted = await db.RefreshTokens
                     .Where(x => x.ExpiresAt < threshold || x.RevokedAt < threshold)
                     .ExecuteDeleteAsync(stoppingToken);

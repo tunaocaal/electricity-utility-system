@@ -8,13 +8,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kcetas.Notifications;
 
-// Aboneye SMS / e-posta bildirimleri (mock) ve gönderim logu.
+// SMS / email notifications to subscribers (mock) and the delivery log.
 public static class NotificationsModule
 {
     public static IMvcBuilder AddNotificationsModule(this IMvcBuilder mvc, string connectionString)
     {
         mvc.Services.AddDbContext<NotificationsDbContext>((sp, options) =>
-            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            // EF listeners from DI (the audit log interceptor when the Audit module is registered); the module does not know Audit.
             options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", NotificationsDbContext.Schema)));
 

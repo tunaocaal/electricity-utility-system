@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Audit.Features;
 
-// Rapor 11.2-9: kritik işlem raporu. Dönemde hangi tabloda kaç ekleme / değişiklik / silme, en çok işlem yapanlar.
-// GET /reports/audit?from=&to=
+// Report 11.2-9: critical operations report. Inserts / updates / deletes per table in the period, and the most
+// active users. GET /reports/audit?from=&to=
 [ApiController]
 [Route("reports/audit")]
 [Authorize(Policy = AuthPolicies.ViewAuditLog)]

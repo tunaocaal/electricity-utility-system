@@ -3,12 +3,11 @@ using Kcetas.Subscriptions.Infrastructure.Persistence;
 
 namespace Kcetas.Subscriptions.Features;
 
-// API'den dışarı çıkan sözleşme: ekranda Id'ler yetmez, abonenin adı ve adres de lazım.
-//
-// Neden constructor'lı (positional) record değil de { get; init; }?
-// Bu tipe çevirdikten SONRA sorguya .Where(x => x.Id == ...) / .OrderBy(x => x.Number) ekliyoruz.
-// EF Core "new X { Id = s.Id }" yazımında x.Id'nin s.Id olduğunu görüp SQL'e çevirebilir;
-// "new X(s.Id, ...)" yazımında hangi parametrenin hangi property'ye gittiğini bilemez ve hata verir.
+// The contract as it leaves the API: Ids are not enough on screen, the subscriber name and the address are needed too.
+// || Why { get; init; } and not a positional record with a constructor?
+// We add .Where(x => x.Id == ...) / .OrderBy(x => x.Number) to the query AFTER projecting to this type.
+// EF Core can see that x.Id is s.Id in "new X { Id = s.Id }" and translate it to SQL;
+// with "new X(s.Id, ...)" it cannot tell which parameter goes to which property and fails.
 public sealed record SubscriptionResponse
 {
     public required Guid Id { get; init; }
@@ -32,8 +31,8 @@ public sealed record SubscriptionResponse
 
 public static class SubscriptionQueries
 {
-    // Sözleşme + abone + tüketim noktası tek sorguda (SQL JOIN). Navigation property kullanmadığımız
-    // için join'i açıkça yazıyoruz; liste ve tek kayıt endpoint'leri bunu paylaşır.
+    // Contract + subscriber + consumption point in one query (SQL JOIN). We do not use navigation
+    // properties, so the join is written explicitly; the list and single-record endpoints share it.
     public static IQueryable<SubscriptionResponse> SubscriptionResponses(this SubscriptionsDbContext db)
     {
         return
@@ -53,7 +52,7 @@ public static class SubscriptionQueries
                 StartMeterId = s.StartMeterId,
                 StartReadingValue = s.StartReadingValue,
                 SubscriberId = sub.Id,
-                // Subscriber.DisplayName veritabanında yok (hesaplanan değer); SQL'e çevrilebilsin diye burada açık yazıyoruz.
+                // Subscriber.DisplayName is not in the database (computed value); it is written out here so it can be translated to SQL.
                 SubscriberName = sub.Type == SubscriberType.Individual ? sub.FirstName + " " + sub.LastName : sub.CompanyName!,
                 ConsumptionPointId = p.Id,
                 DistrictId = p.DistrictId,

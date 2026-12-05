@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Me;
 
-// GET /auth/me -> token'ın sahibi olan kullanıcı. Token yoksa / geçersizse 401.
+// GET /auth/me -> the user who owns the token. 401 without a token / with an invalid one.
 [ApiController]
 [Route("auth/me")]
 [Authorize]
@@ -16,8 +16,8 @@ public class MeController(AuthDbContext db) : ControllerBase
     [ProducesResponseType<UserResponse>(200)]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        // Buraya gelindiyse token geçerli: imzası doğru, süresi dolmamış.
-        // User = token'dan okunan kişi; GetUserId "sub" claim'ini okur (bkz. Contracts/AuthClaims).
+        // Reaching here means the token is valid: signature correct, not expired. User = the person
+        // read from the token; GetUserId reads the "sub" claim (see Contracts/AuthClaims).
         if (User.GetUserId() is not { } userId)
         {
             return Unauthorized();
@@ -28,7 +28,7 @@ public class MeController(AuthDbContext db) : ControllerBase
             .Select(x => new UserResponse(x.Id, x.Email, x.Role, x.CreatedAt))
             .FirstOrDefaultAsync(ct);
 
-        // Token geçerli ama kullanıcı bu arada silinmiş olabilir.
+        // The token is valid but the user may have been deleted in the meantime.
         if (user is null)
         {
             return Unauthorized();

@@ -7,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Meters.Features.Readings;
 
-// GET /meters/{id}/readings?status=PendingReview&page=1&pageSize=20 -> en yeniden eskiye okumalar.
-// Tüketim okuma anında hesaplanıp saklandığı için burada hesap yok, sadece okuma.
+// GET /meters/{id}/readings?status=PendingReview&page=1&pageSize=20 -> readings newest first.
+// Consumption is calculated and stored when the reading is taken, so there is no calculation here,
+// only reading.
 [ApiController]
 [Route("meters/{id:guid}/readings")]
 [Authorize]

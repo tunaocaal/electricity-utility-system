@@ -3,7 +3,7 @@ using Kcetas.Auth.Domain;
 
 namespace Kcetas.Auth.Tests.Domain;
 
-// Contracts'taki rol adları token'a yazılan enum adlarıyla aynı olmalı; yoksa IsInRole hep false döner.
+// Role names in Contracts must match the enum names written to the token; otherwise IsInRole always returns false.
 public class AuthRolesTests
 {
     [Fact]

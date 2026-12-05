@@ -1,8 +1,8 @@
 namespace Kcetas.Billing.Contracts;
 
-// Saha işlemlerinden doğan bedeller (iş emirleri bildirir).
+// Charges arising from field operations (work orders report them).
 public interface IServiceCharges
 {
-    // Kesme-bağlama bedeli (SAH-06): bir sonraki faturaya eklenir. Aynı iş emri için tekrar çağrılabilir (idempotent).
+    // Disconnection-reconnection fee (SAH-06): added to the next invoice. Can be called again for the same work order (idempotent).
     Task AddReconnectionFeeAsync(Guid subscriptionId, Guid workOrderId, CancellationToken ct);
 }

@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 
 namespace Kcetas.IntegrationTests;
 
-// Gereksinim 10.2: parametre değişikliği kod değişmeden davranışı değiştirir.
+// Requirement 10.2: changing a parameter changes behaviour without changing code.
 [Collection(ApiCollection.Name)]
 public class ParameterTests(ApiFixture api)
 {

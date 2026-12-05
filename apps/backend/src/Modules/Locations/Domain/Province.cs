@@ -1,7 +1,7 @@
 namespace Kcetas.Locations.Domain;
 
-// Bir il. Id = plaka kodu (1-81).
-// Dışarıdan değiştirilemez: tek oluşturma yolu Create, kurallar da orada.
+// A province. Id = plate code (1-81). Cannot be changed from outside: the only
+// way to create one is Create, which holds the rules.
 public sealed class Province
 {
     public const int MinId = 1;
@@ -11,7 +11,7 @@ public sealed class Province
     public int Id { get; private set; }
     public string Name { get; private set; } = "";
 
-    // Sadece EF Core için: veritabanından okurken nesneyi bununla oluşturur.
+    // For EF Core only: used to build the object when reading from the database.
     private Province() { }
 
     public static Province Create(int id, string name)

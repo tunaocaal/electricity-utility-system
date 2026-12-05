@@ -33,7 +33,7 @@ public class InvoicePrintTests
         var slip = InvoicePrint.RenderThermal(Approved(), 2);
 
         Assert.All(slip.Split('\n', StringSplitOptions.RemoveEmptyEntries), l => Assert.True(l.TrimEnd('\r').Length <= 32, l));
-        Assert.Contains("499,96", slip);          // Türkçe biçim
+        Assert.Contains("499,96", slip);          // Turkish format
         Assert.Contains("2. NUSHA", slip);
         Assert.DoesNotContain("TCKN", slip);
     }

@@ -10,7 +10,7 @@ namespace Kcetas.Meters.Features.Readings;
 
 public sealed record RejectReadingRequest([Required, MaxLength(300)] string Reason);
 
-// Anomalili okumanın doğrulanması (Admin, faturalama uzmanı):
+// Review of an anomalous reading (Admin, billing specialist):
 //   POST /meters/{id}/readings/{readingId}/approve
 //   POST /meters/{id}/readings/{readingId}/reject   { "reason": "..." }
 [ApiController]

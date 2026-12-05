@@ -34,8 +34,9 @@ public sealed record CreateWorkOrderRequest(
     }
 }
 
-// POST /work-orders -> yeni iş emri ("açık"). Nokta yoksa 400; nokta kapalıysa, sayaç durumu tipe
-// uymuyorsa (bağlamada sayaç zaten var / değişimde-sökmede yok) ya da aynı tipte açık iş emri varsa 409.
+// POST /work-orders -> a new work order ("open"). 400 if the point does not exist; 409 if the point is
+// closed, the meter state does not fit the type (installation with a meter already there /
+// replacement-removal without one) or an open work order of the same type exists.
 [ApiController]
 [Route("work-orders")]
 [Authorize]
@@ -58,7 +59,7 @@ public class CreateWorkOrderController(
         var pointId = request.ConsumptionPointId!.Value;
         var type = request.Type!.Value;
 
-        // İki modüle soru: nokta (Subscriptions) ve noktadaki sayaç (Meters).
+        // Questions to two modules: the point (Subscriptions) and the meter at the point (Meters).
         var point = await points.FindAsync(pointId, ct);
 
         if (point is null)
@@ -89,7 +90,7 @@ public class CreateWorkOrderController(
             return Conflict("Final reading work orders are opened automatically when a subscription is terminated.");
         }
 
-        // Kesme / açma (gereksinim 5.3): sözleşme ve borç kuralları (Billing'e soru).
+        // Disconnection / reconnection (requirement 5.3): contract and debt rules (a question to Billing).
         Guid? subscriptionId = null;
         var requiresApproval = false;
 
@@ -100,7 +101,7 @@ public class CreateWorkOrderController(
                 return Conflict("Only an active subscription can be disconnected.");
             }
 
-            // SAH-07: korumalı abone.
+            // SAH-07: protected subscriber.
             if (point.SubscriberProtection == "Blocked")
             {
                 return Conflict("The subscriber is protected from disconnection.");
@@ -108,7 +109,7 @@ public class CreateWorkOrderController(
 
             requiresApproval = point.SubscriberProtection == "ManualApproval";
 
-            // SAH-01: açık borç + kesme uyarısı + bekleme süresi.
+            // SAH-01: open debt + disconnection warning + waiting period.
             var debt = await debts.GetAsync(point.OpenSubscriptionId!.Value, ct);
             if (!debt.CanDisconnect)
             {
@@ -125,7 +126,7 @@ public class CreateWorkOrderController(
                 return Conflict("Only a suspended (disconnected) subscription can be reconnected.");
             }
 
-            // SAH-04: ödeme gelmeden borçtan dolayı açma iş emri oluşturulmaz.
+            // SAH-04: no reconnection work order for debt until the payment arrives.
             var debt = await debts.GetAsync(point.OpenSubscriptionId!.Value, ct);
             if (debt.OverdueAmount > 0)
             {

@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Register;
 
-// POST /auth/register -> yeni kullanıcı. Sadece Admin çağırabilir (diğerlerine 403, token yoksa 401).
-// 201 Created; e-posta kullanılıyorsa 409.
+// POST /auth/register -> new user. Admin only (403 for others, 401 without a token). 201 Created; 409
+// if the email is taken.
 [ApiController]
 [Route("auth/register")]
 [EnableRateLimiting(AuthRateLimits.Policy)]
@@ -25,7 +25,7 @@ public class RegisterController(
     [ProducesResponseType<UserResponse>(201)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
-        // Boş/hatalı alanları buraya gelmeden [ApiController] reddetti (bkz. Request attribute'ları).
+        // [ApiController] already rejected empty/invalid fields before this point (see the request attributes).
         var email = request.Email.Trim().ToLowerInvariant();
 
         if (await db.Users.AnyAsync(x => x.Email == email, ct))
@@ -33,10 +33,10 @@ public class RegisterController(
             return Conflict("This email is already registered.");
         }
 
-        // Şifre -> tek yönlü hash (PBKDF2 + rastgele salt). Şifrenin kendisi hiçbir yere yazılmaz.
+        // Password -> one-way hash (PBKDF2 + random salt). The password itself is never written anywhere.
         var passwordHash = passwordHasher.HashPassword(null!, request.Password);
 
-        // "User" tek başına ControllerBase.User (giriş yapan kişi) demek; bizimkini Domain. ile belirtiyoruz.
+        // "User" alone means ControllerBase.User (the signed-in person); ours is qualified with Domain.
         var user = Domain.User.Create(email, passwordHash, request.Role, clock.GetUtcNow());
 
         db.Users.Add(user);

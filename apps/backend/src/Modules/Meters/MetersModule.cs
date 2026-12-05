@@ -10,19 +10,19 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kcetas.Meters;
 
-// Sayaçlar. Auth'a sadece Kcetas.Auth.Contracts üzerinden bağlı (giriş yapan kullanıcının Id'si).
+// Meters. Depends on Auth only through Kcetas.Auth.Contracts (the signed-in user's Id).
 public static class MetersModule
 {
     public static IMvcBuilder AddMetersModule(this IMvcBuilder mvc, string connectionString)
     {
         mvc.Services.AddDbContext<MetersDbContext>((sp, options) =>
-            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            // EF listeners from DI (the audit log interceptor when the Audit module is registered); the module does not know Audit.
             options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", MetersDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);
 
-        // Diğer modüllerin sayaç takma/sökme için kullandığı arayüz (bkz. Contracts/IMeterInstallations).
+        // The interface other modules use to install/remove meters (see Contracts/IMeterInstallations).
         mvc.Services.AddScoped<IMeterInstallations, MeterInstallations>();
         mvc.Services.AddScoped<IMeterReadings, MeterReadings>();
         mvc.Services.AddScoped<IMeterOperations, MeterOperations>();

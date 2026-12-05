@@ -2,7 +2,7 @@ using Kcetas.Locations.Domain;
 
 namespace Kcetas.Locations.Tests.Domain;
 
-// Province.Create'in kuralları. Veritabanı yok: sadece C# nesnesi oluşturup bakıyoruz.
+// The rules of Province.Create. No database: we just build a C# object and check it.
 public class ProvinceTests
 {
     [Fact]

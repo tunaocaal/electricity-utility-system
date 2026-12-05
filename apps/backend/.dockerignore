@@ -1,4 +1,4 @@
-# İmaja sadece src/Api ve src/Modules girer (bkz. Dockerfile).
+# Only src/Api and src/Modules go into the image (see Dockerfile).
 **/bin/
 **/obj/
 **/Test/

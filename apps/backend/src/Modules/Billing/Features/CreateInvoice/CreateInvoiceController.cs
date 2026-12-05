@@ -7,8 +7,8 @@ namespace Kcetas.Billing.Features.CreateInvoice;
 
 public sealed record CreateInvoiceRequest([Required] Guid? SubscriptionId);
 
-// POST /invoices { subscriptionId } -> sözleşmenin bir sonraki dönem faturasını hesapla ("hesaplandı").
-// Kurallar InvoiceFactory'de (kapanış faturası da aynısını kullanır).
+// POST /invoices { subscriptionId } -> calculate the contract's next period invoice ("calculated"). The
+// rules are in InvoiceFactory (the closing invoice uses the same).
 [ApiController]
 [Route("invoices")]
 [Authorize]

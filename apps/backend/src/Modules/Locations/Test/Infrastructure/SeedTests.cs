@@ -2,7 +2,7 @@ using Kcetas.Locations.Infrastructure.Persistence.Seed;
 
 namespace Kcetas.Locations.Tests.Infrastructure;
 
-// Seed listelerinde yazım hatası (eksik il, tekrar eden Id, yanlış ile bağlı ilçe) olmasın.
+// No typos in the seed lists (missing province, duplicate Id, district linked to the wrong province).
 public class SeedTests
 {
     [Fact]

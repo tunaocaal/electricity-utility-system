@@ -68,9 +68,9 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                 unique: true,
                 filter: "status <> 'Terminated'");
         
-            // Elle eklendi: mevcut veriyi yeni kurallara uydur.
-            // - Bağlantısı onaylı sayılan noktalar: onay zamanı = oluşturma zamanı.
-            // - Zaten aktif sözleşmeler: güvence ödenmiş ve aktifleşmiş sayılır (başlangıç endeksi bilinmiyor, boş).
+            // Added by hand: bring existing data in line with the new rules.
+            // - Points considered connected: approval time = creation time.
+            // - Contracts already active: deposit paid and activated (start index unknown, empty).
             migrationBuilder.Sql("""
                 UPDATE subscriptions.consumption_points SET connection_approved_at = created_at
                 WHERE status <> 'PendingConnection' AND connection_approved_at IS NULL;

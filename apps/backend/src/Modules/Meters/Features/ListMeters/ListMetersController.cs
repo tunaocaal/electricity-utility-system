@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Meters.Features.ListMeters;
 
-// GET /meters?status=InStock&page=1&pageSize=20 -> en yeniden eskiye sayaçlar, sayfa sayfa.
+// GET /meters?status=InStock&page=1&pageSize=20 -> meters newest first, page by page.
 [ApiController]
 [Route("meters")]
 [Authorize]
@@ -25,7 +25,7 @@ public class ListMetersController(MetersDbContext db) : ControllerBase
     {
         var query = db.Meters.AsNoTracking();
 
-        // Filtre verildiyse WHERE ekle; verilmediyse hepsi.
+        // Add a WHERE when a filter is given; all of them otherwise.
         if (status is not null)
         {
             query = query.Where(x => x.Status == status);
@@ -34,7 +34,7 @@ public class ListMetersController(MetersDbContext db) : ControllerBase
         var total = await query.CountAsync(ct);
 
         var items = await query
-            // Id'ler zamana göre sıralı (Guid v7): en yeni en üstte.
+            // Ids are time-ordered (Guid v7): the newest first.
             .OrderByDescending(x => x.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

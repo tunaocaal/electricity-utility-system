@@ -28,7 +28,7 @@ internal sealed class WorkOrderRequests(WorkOrdersDbContext db, IMeterInstallati
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            // Aynı anda başka bir istek açtı (bir noktada aynı türde tek açık iş emri: unique index).
+            // Another request opened it at the same time (one open work order of a type per point: unique index).
             db.ChangeTracker.Clear();
             return await OpenFinalReading(consumptionPointId, ct);
         }

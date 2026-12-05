@@ -1,22 +1,22 @@
 namespace Kcetas.Meters.Contracts;
 
-// Meters modülünün diğer modüllere açtığı işlemler: sayacı bir tüketim noktasına tak / sök,
-// bir noktada hangi sayaç takılı.
-// Bu sefer sadece soru değil KOMUT da var: çağıran modül (Subscriptions) Meters'a "şunu yap" der,
-// sayacın durumunu yine Meters değiştirir. meters şemasına başka kimse yazmaz.
+// Operations the Meters module exposes to other modules: install / remove a meter at a
+// consumption point, and which meter is installed at a point. This time there are COMMANDS, not
+// only questions: the calling module (Subscriptions) tells Meters "do this", and Meters still
+// changes the meter's state. Nobody else writes to the meters schema.
 public interface IMeterInstallations
 {
     Task<InstallMeterResult> InstallAsync(Guid meterId, Guid consumptionPointId, CancellationToken ct);
 
-    // Noktadaki takılı sayacı söker. Takılı sayaç yoksa false.
+    // Removes the meter installed at the point. false if there is none.
     Task<bool> RemoveFromAsync(Guid consumptionPointId, CancellationToken ct);
 
-    // Noktada takılı sayaç; yoksa null.
+    // The meter installed at the point; null if none.
     Task<InstalledMeter?> FindInstalledAtAsync(Guid consumptionPointId, CancellationToken ct);
 }
 
-// Exception yerine sonuç: "sayaç depoda değil" bir hata değil, beklenen bir iş durumu;
-// çağıran her birine uygun HTTP cevabını seçer.
+// A result instead of an exception: "the meter is not in stock" is not an error but an
+// expected business case; the caller picks the right HTTP response for each.
 public enum InstallMeterResult
 {
     Installed,

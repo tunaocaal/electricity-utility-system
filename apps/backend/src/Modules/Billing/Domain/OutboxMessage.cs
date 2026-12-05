@@ -1,33 +1,34 @@
 namespace Kcetas.Billing.Domain;
 
-// Hedef sistem (gereksinim 6.2.1).
+// Target system (requirement 6.2.1).
 public enum IntegrationTarget
 {
-    GibEInvoice,   // GİB e-Fatura (kurumsal alıcı)
-    GibEArchive,   // GİB e-Arşiv (bireysel alıcı)
+    GibEInvoice,   // GİB e-Invoice (corporate recipient)
+    GibEArchive,   // GİB e-Archive (individual recipient)
     Erp            // muhasebe / ERP
 }
 
 public enum OutboxMessageKind
 {
-    InvoiceIssued,     // fatura onaylandı: gönder
-    InvoiceCancelled   // gönderilmiş fatura iptal edildi: iptal bildirimi gönder
+    InvoiceIssued,     // invoice approved: send
+    InvoiceCancelled   // a sent invoice was cancelled: send a cancellation notice
 }
 
 public enum OutboxStatus
 {
-    Pending,             // gönderilecek (ilk deneme ya da tekrar)
-    Sent,                // karşı taraf kabul etti
-    ManualIntervention,  // kalıcı hata ya da deneme hakkı bitti: bir insan bakmalı
-    Skipped              // gönderilmeden gerek kalmadı (örn. fatura gönderilmeden iptal edildi)
+    Pending,             // to be sent (first attempt or retry)
+    Sent,                // accepted by the other side
+    ManualIntervention,  // permanent error or no attempts left: a person must look at it
+    Skipped              // no longer needed before it was sent (e.g. the invoice was cancelled before sending)
 }
 
-// Outbox kaydı: "şu faturayı şu sisteme gönder" isteği. Faturanın onayıyla AYNI transaction'da yazılır:
-// fatura onaylanıp gönderim isteği kaybolamaz, gönderim isteği olup fatura onaysız kalamaz.
-// Gönderimi arka plan işçisi (OutboxDispatcher) yapar; hata olursa artan bekleme süresiyle tekrar dener.
+// Outbox row: a request to "send this invoice to that system". Written in the SAME transaction as the
+// invoice approval: an approved invoice cannot lose its send request, and a send request cannot exist
+// for an unapproved invoice. The background worker (OutboxDispatcher) sends it and retries with a
+// growing delay on failure.
 public sealed class OutboxMessage
 {
-    public const int DefaultMaxAttempts = 5;   // gereksinim ENT-03: asıl değer parametre tablosunda (integration.outbox_max_attempts)
+    public const int DefaultMaxAttempts = 5;   // requirement ENT-03: the actual value is in the parameter table (integration.outbox_max_attempts)
     public static readonly TimeSpan FirstRetryDelay = TimeSpan.FromSeconds(10);
 
     public Guid Id { get; private set; }
@@ -35,14 +36,14 @@ public sealed class OutboxMessage
     public IntegrationTarget Target { get; private set; }
     public OutboxMessageKind Kind { get; private set; }
 
-    // ENT-01: aynı fatura + hedef + olay için tek kayıt (unique). Karşı tarafa da gönderilir; aynı anahtarla
-    // gelen ikinci istek orada da mükerrer sayılır.
+    // ENT-01: one row per invoice + target + event (unique). Also sent to the other side; a second request
+    // with the same key counts as a duplicate there too.
     public string IdempotencyKey { get; private set; } = "";
 
-    // ENT-02: her gönderim bununla loglanır; karşı tarafın loglarında da aynı Id görünür.
+    // ENT-02: every send is logged with this; the same Id appears in the other side's logs.
     public Guid CorrelationId { get; private set; }
 
-    // Gönderilecek belge (JSON). ENT-04: kimlik numarası gibi kişisel veri İÇERMEZ.
+    // The document to send (JSON). ENT-04: contains NO personal data such as identity numbers.
     public string Payload { get; private set; } = "";
 
     public OutboxStatus Status { get; private set; }
@@ -90,8 +91,8 @@ public sealed class OutboxMessage
         LastErrorMessage = null;
     }
 
-    // transient: geçici hata (zaman aşımı, servis kapalı) -> tekrar dene. Kalıcı (şema hatası, alıcı yok)
-    // tekrar denemekle düzelmez -> doğrudan manuel müdahale.
+    // transient: temporary error (timeout, service down) -> retry. Permanent errors (schema error, no
+    // recipient) are not fixed by retrying -> straight to manual intervention.
     public void MarkFailed(string errorCode, string errorMessage, bool transient, DateTimeOffset now, int maxAttempts = DefaultMaxAttempts)
     {
         EnsurePending();
@@ -106,11 +107,11 @@ public sealed class OutboxMessage
             return;
         }
 
-        // Üstel bekleme: 10 sn, 20 sn, 40 sn, 80 sn... Karşı taraf zorlanıyorsa üstüne yüklenmeyelim.
+        // Exponential backoff: 10 s, 20 s, 40 s, 80 s... Do not pile on when the other side is struggling.
         NextAttemptAt = now + FirstRetryDelay * Math.Pow(2, AttemptCount - 1);
     }
 
-    // Bir yetkili sorunu giderdi (örn. alıcı bilgisini düzeltti): baştan dene.
+    // Someone fixed the problem (e.g. corrected the recipient): start over.
     public void Requeue(DateTimeOffset now)
     {
         if (Status != OutboxStatus.ManualIntervention)
@@ -123,7 +124,7 @@ public sealed class OutboxMessage
         NextAttemptAt = now;
     }
 
-    // Gönderilmeden gereksiz kaldı.
+    // No longer needed before it was sent.
     public void Skip()
     {
         if (Status is OutboxStatus.Pending or OutboxStatus.ManualIntervention) Status = OutboxStatus.Skipped;

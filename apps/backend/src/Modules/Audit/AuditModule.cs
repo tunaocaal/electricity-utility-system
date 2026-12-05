@@ -7,8 +7,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kcetas.Audit;
 
-// Audit log: bütün modüllerin veri değişikliklerini dinler (AuditInterceptor) ve audit şemasına yazar.
-// Diğer modüller Audit'e referans vermez; AddDbContext'lerinde DI'daki IInterceptor'ları eklemeleri yeter.
+// Audit log: listens to the data changes of every module (AuditInterceptor) and writes them to the audit
+// schema. Other modules do not reference Audit; adding the IInterceptors from DI in their AddDbContext is
+// enough.
 public static class AuditModule
 {
     public static IMvcBuilder AddAuditModule(this IMvcBuilder mvc, string connectionString)
@@ -22,7 +23,7 @@ public static class AuditModule
         services.AddHttpContextAccessor();
         services.TryAddSingleton(TimeProvider.System);
 
-        // Singleton: tüm DbContext'ler aynı dinleyiciyi paylaşır (içindeki durum DbContext başına ayrı tutuluyor).
+        // Singleton: every DbContext shares the same listener (its state is kept per DbContext).
         services.AddSingleton<AuditInterceptor>();
         services.AddSingleton<IInterceptor>(sp => sp.GetRequiredService<AuditInterceptor>());
 

@@ -10,10 +10,10 @@ namespace Kcetas.Meters.Features.Readings;
 public enum RecordStatus
 {
     Created,
-    Duplicate,      // aynı clientId ile daha önce kaydedilmiş (senkronizasyon tekrarı): başarı say
+    Duplicate,      // already recorded with the same clientId (sync retry): treat as success
     MeterNotFound,
-    Conflict,       // sayaç takılı değil / bekleyen okuma var / çakışma
-    Invalid         // alan hataları (Errors)
+    Conflict,       // meter not installed / reading pending / conflict
+    Invalid         // field errors (Errors)
 }
 
 public sealed record RecordOutcome(RecordStatus Status, MeterReading? Reading, string? Message, IReadOnlyDictionary<string, string[]>? Errors)
@@ -21,11 +21,11 @@ public sealed record RecordOutcome(RecordStatus Status, MeterReading? Reading, s
     public static RecordOutcome Fail(RecordStatus status, string message) => new(status, null, message, null);
 }
 
-// Okuma kaydetme kuralları tek yerde: tekli uç (POST /meters/{id}/readings) ve saha cihazının
-// toplu senkronizasyonu (POST /sync/readings) aynısını kullanır.
+// Reading rules in one place: the single endpoint (POST /meters/{id}/readings) and the field
+// device's batch sync (POST /sync/readings) use the same.
 public sealed class ReadingRecorder(MetersDbContext db, TimeProvider clock, ISystemParameters parameters)
 {
-    // clientId: saha cihazının okumaya verdiği Id (çevrimdışı kuyruk). Aynı Id ikinci kez gelirse yeni kayıt açılmaz.
+    // clientId: the Id the field device gave the reading (offline queue). If the same Id comes again, no new record is created.
     public async Task<RecordOutcome> RecordAsync(Guid meterId, RecordReadingRequest request, Guid? clientId, Guid userId, CancellationToken ct)
     {
         if (clientId is { } cid && await db.MeterReadings.AsNoTracking().FirstOrDefaultAsync(x => x.ClientId == cid, ct) is { } earlier)
@@ -62,7 +62,7 @@ public sealed class ReadingRecorder(MetersDbContext db, TimeProvider clock, ISys
         }
         else
         {
-            // Son geçerli okumalar (yeniden eskiye): önceki okuma + anomali için ortalama.
+            // Recent valid readings (newest first): the previous reading + the average for the anomaly check.
             var recent = await db.MeterReadings
                 .AsNoTracking()
                 .Where(x => x.MeterId == meterId && x.Value != null
@@ -101,7 +101,7 @@ public sealed class ReadingRecorder(MetersDbContext db, TimeProvider clock, ISys
         {
             await db.SaveChangesAsync(ct);
         }
-        // Aynı sayaç + aynı an, aynı anda iki "bekleyen" okuma ya da aynı clientId: unique index'ler yakalar.
+        // Same meter + same moment, two "pending" readings at once, or the same clientId: caught by the unique indexes.
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             db.ChangeTracker.Clear();

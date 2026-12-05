@@ -3,12 +3,11 @@ using DotNetEnv;
 using Kcetas.DevSeed;
 using Npgsql;
 
-// Kullanım (apps/backend içinden):
-//   dotnet run --project src/Tools/DevSeed                 -> 25.000 aboneyle demo verisi (~1,7 milyon satır)
+// Usage (from apps/backend):
+//   dotnet run --project src/Tools/DevSeed                 -> demo data with 25,000 subscribers (~1.7 million rows)
 //   dotnet run --project src/Tools/DevSeed -- --count 5000
-//   dotnet run --project src/Tools/DevSeed -- --clean      -> demo verisini sil
-//
-// Tablolar önceden migration'larla oluşmuş olmalı (API'nin kullandığı veritabanı).
+//   dotnet run --project src/Tools/DevSeed -- --clean      -> delete the demo data
+// || The tables must already exist from the migrations (the database the API uses).
 
 Env.NoClobber().TraversePath().Load();
 
@@ -21,7 +20,7 @@ var connectionString = new NpgsqlConnectionStringBuilder
     Database = Need("POSTGRES_DB"),
     Username = Need("POSTGRES_USER"),
     Password = Need("POSTGRES_PASSWORD"),
-    // COPY uzun sürebilir.
+    // COPY can take a while.
     CommandTimeout = 600
 }.ConnectionString;
 

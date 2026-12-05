@@ -10,8 +10,9 @@ namespace Kcetas.Auth.Features.Logout;
 
 public sealed record LogoutRequest([Required] string RefreshToken);
 
-// POST /auth/logout -> refresh token'ı iptal et. Hep 204: token zaten geçersiz olsa da sonuç aynı (çıkış yapılmış).
-// Not: elindeki access token süresi (en fazla 15 dk) dolana kadar çalışmaya devam eder; JWT'nin doğası bu.
+// POST /auth/logout -> revoke the refresh token. Always 204: the result is the same (signed out) even if the token
+// was already invalid. Note: the access token in hand keeps working until it expires (at most 15 min); that is how
+// JWT works.
 [ApiController]
 [Route("auth/logout")]
 [EnableRateLimiting(AuthRateLimits.Policy)]

@@ -1,12 +1,12 @@
 using Npgsql;
 
-// .env'deki POSTGRES_* değerlerinden Npgsql bağlantı cümlesini kurar.
-// docker-compose da aynı değişkenleri kullanır; şifre tek yerde durur.
+// Builds the Npgsql connection string from the POSTGRES_* values in .env.
+// docker-compose uses the same variables, so the password lives in one place.
 internal static class PostgresConnectionString
 {
     public static string FromConfiguration(IConfiguration configuration)
     {
-        // Değişken yoksa uygulama hemen, anlaşılır bir mesajla dursun.
+        // If a variable is missing, stop right away with a clear message.
         var database = configuration["POSTGRES_DB"]
             ?? throw new InvalidOperationException("POSTGRES_DB is missing.");
 
@@ -18,8 +18,8 @@ internal static class PostgresConnectionString
 
         return new NpgsqlConnectionStringBuilder
         {
-            // Docker dışında (dotnet run) db'ye compose'un açtığı 127.0.0.1:5432'den ulaşılır: varsayılan localhost.
-            // Konteynerde ise compose ağındaki servis adı ("db") POSTGRES_HOST ile verilir.
+            // Outside Docker (dotnet run) the db is reached on 127.0.0.1:5432 published by compose: default
+            // localhost. In a container the service name on the compose network ("db") is passed in POSTGRES_HOST.
             Host = configuration["POSTGRES_HOST"] is { Length: > 0 } host ? host : "localhost",
             Port = 5432,
             Database = database,

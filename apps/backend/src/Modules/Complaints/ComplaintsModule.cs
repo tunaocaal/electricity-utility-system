@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kcetas.Complaints;
 
-// Fatura itirazı, okuma itirazı ve tüketici şikâyetleri (gereksinim "itirazlar_sikayetler").
+// Invoice objections, reading objections and consumer complaints (requirement "itirazlar_sikayetler").
 public static class ComplaintsModule
 {
     public static IMvcBuilder AddComplaintsModule(this IMvcBuilder mvc, string connectionString)

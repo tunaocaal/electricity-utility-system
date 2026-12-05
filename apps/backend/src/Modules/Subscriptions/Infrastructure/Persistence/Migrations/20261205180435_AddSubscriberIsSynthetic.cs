@@ -18,7 +18,7 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                 nullable: false,
                 defaultValue: false);
         
-            // Elle eklendi: bu kural gelmeden girilmiş kayıtların hepsi geliştirme/demo verisi.
+            // Added by hand: every record entered before this rule is development/demo data.
             migrationBuilder.Sql("UPDATE subscriptions.subscribers SET is_synthetic = true;");
         }
 

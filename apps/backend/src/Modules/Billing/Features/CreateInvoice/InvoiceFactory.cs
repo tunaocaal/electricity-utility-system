@@ -13,9 +13,9 @@ public enum InvoiceFailure
     None,
     SubscriptionNotFound,
     NotBillable,
-    PendingInvoice,        // onay bekleyen fatura var
+    PendingInvoice,        // an invoice is waiting for approval
     NoStartReading,
-    PendingReading,        // dönemde onay bekleyen okuma var
+    PendingReading,        // a reading in the period is waiting for review
     NoNewReading,
     NoTariff
 }
@@ -25,11 +25,10 @@ public sealed record InvoiceResult(Invoice? Invoice, InvoiceFailure Failure, str
     public static InvoiceResult Fail(InvoiceFailure failure, string message) => new(null, failure, message);
 }
 
-// Bir sözleşmenin sıradaki dönem faturasını hesaplar ve kaydeder. Elle (POST /invoices) ve
-// kapanış faturasında (son okuma iş emri tamamlanınca) aynı kurallar çalışsın diye tek yerde.
-//
-// Dönem: önceki faturanın bittiği okumadan (ilk faturada sözleşmenin başlangıç endeksinden) sonraki
-// ONAYLI okumalar. Tüketim = bu okumaların tüketimlerinin toplamı. Onay bekleyen okuma varsa fatura kesilmez.
+// Calculates and saves a contract's next period invoice. In one place so that manual creation (POST /invoices) and
+// the closing invoice (when the final reading work order completes) run the same rules.
+// || Period: the APPROVED readings after the reading where the previous invoice ended (for the first invoice, the
+// contract's start reading). Consumption = the sum of their consumption. No invoice while a reading awaits review.
 public sealed class InvoiceFactory(
     BillingDbContext db,
     ISubscriptionsForBilling subscriptions,
@@ -37,8 +36,9 @@ public sealed class InvoiceFactory(
     ISystemParameters parameters,
     TimeProvider clock)
 {
-    // until: kapanış faturası için dönem sonu (son okumanın anı dahil). Verilmezse feshedilmiş sözleşmede
-    // bitiş gününe kadarki, aktif sözleşmede en son okumaya kadarki okumalar.
+    // until: the end of the period for a closing invoice (including the moment of the last reading). When
+    // omitted: readings up to the end date for a terminated contract, up to the latest reading for an
+    // active one.
     public async Task<InvoiceResult> CreateAsync(Guid subscriptionId, Guid userId, DateTimeOffset? until, CancellationToken ct)
     {
         var subscription = await subscriptions.FindAsync(subscriptionId, ct);
@@ -82,7 +82,7 @@ public sealed class InvoiceFactory(
         }
         else if (subscription.EndDate is { } endDate)
         {
-            // Feshedilmiş sözleşme: bitiş gününden sonraki okumalar sonraki abonenindir.
+            // Terminated contract: readings after the end date belong to the next subscriber.
             var endExclusive = new DateTimeOffset(endDate.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
             readings = readings.Where(r => r.ReadAt < endExclusive).ToList();
         }
@@ -112,7 +112,7 @@ public sealed class InvoiceFactory(
             subscription.SubscriptionId, subscription.Number, subscription.SubscriberId, subscription.SubscriberName,
             subscription.ConsumptionPointId, subscription.UniqueCode, subscription.SubscriberIsCorporate);
 
-        // Faturalanmamış hizmet bedelleri (örn. kesme-bağlama bedeli) bu faturaya ayrı kalem olarak girer.
+        // Unbilled service charges (e.g. the reconnection fee) go into this invoice as separate lines.
         var charges = await db.ServiceCharges
             .Where(x => x.SubscriptionId == subscriptionId && x.BilledInvoiceId == null)
             .OrderBy(x => x.CreatedAt)
@@ -125,7 +125,7 @@ public sealed class InvoiceFactory(
 
         db.Invoices.Add(invoice);
 
-        // Aynı DbContext: bedellerin "faturalandı" işareti faturayla aynı transaction'da.
+        // Same DbContext: the charges' "billed" mark is in the same transaction as the invoice.
         foreach (var charge in charges)
         {
             charge.MarkBilled(invoice.Id);

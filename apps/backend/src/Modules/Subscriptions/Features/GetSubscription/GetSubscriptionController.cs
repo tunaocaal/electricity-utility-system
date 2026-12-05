@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.GetSubscription;
 
-// GET /subscriptions/{id} -> tek sözleşme (abone adı ve adresle); yoksa 404.
+// GET /subscriptions/{id} -> a single contract (with the subscriber name and address); 404 if not found.
 [ApiController]
 [Route("subscriptions")]
 [Authorize]

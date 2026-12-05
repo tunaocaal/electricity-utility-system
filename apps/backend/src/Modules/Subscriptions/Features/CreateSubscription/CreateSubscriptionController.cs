@@ -12,12 +12,13 @@ namespace Kcetas.Subscriptions.Features.CreateSubscription;
 public sealed record CreateSubscriptionRequest(
     [Required] Guid? SubscriberId,
     [Required] Guid? ConsumptionPointId,
-    // JSON'da "2026-12-05" biçiminde.
+    // In JSON as "2026-12-05".
     [Required] DateOnly? StartDate,
     [Range(0, (double)Subscription.MaxSecurityDeposit)] decimal SecurityDeposit);
 
-// POST /subscriptions -> yeni sözleşme ("güvence bekliyor" ya da "aktivasyon bekliyor" durumunda).
-// Abone/nokta yoksa 400; noktada açık sözleşme varsa ya da nokta sözleşmeye uygun değilse 409.
+// POST /subscriptions -> a new contract (in "waiting for deposit" or "waiting for activation").
+// 400 if the subscriber/point does not exist; 409 if the point has an open contract or is not
+// eligible for a contract.
 [ApiController]
 [Route("subscriptions")]
 [Authorize]
@@ -57,13 +58,13 @@ public class CreateSubscriptionController(SubscriptionsDbContext db, TimeProvide
             return Conflict("This consumption point already has an open subscription. Terminate it first.");
         }
 
-        // Gereksinim 3.1: sözleşme için nokta "bağlanabilir" (ya da önceki sözleşmesi bitmiş, pasif) olmalı.
+        // Requirement 3.1: for a contract the point must be "connectable" (or passive, its previous contract ended).
         if (!point!.CanStartSubscription)
         {
             return Conflict($"A subscription cannot be started while the consumption point is {point.Status}.");
         }
 
-        // ABN-07: sözleşme, noktanın bağlantı onayından önceki bir tarihte başlayamaz.
+        // ABN-07: a contract cannot start before the point's connection approval date.
         if (point.ConnectionApprovedAt is { } approvedAt && request.StartDate!.Value < DateOnly.FromDateTime(approvedAt.UtcDateTime))
         {
             ModelState.AddModelError(nameof(request.StartDate),
@@ -74,14 +75,14 @@ public class CreateSubscriptionController(SubscriptionsDbContext db, TimeProvide
         var subscription = Subscription.Create(
             subscriberId, pointId, request.StartDate!.Value, request.SecurityDeposit, userId, clock.GetUtcNow());
 
-        // Sözleşme bekleyen durumda başlar (güvence / aktivasyon); nokta ancak aktivasyonda "Active" olur.
+        // The contract starts in a waiting state (deposit / activation); the point only becomes "Active" on activation.
         db.Subscriptions.Add(subscription);
 
         try
         {
             await db.SaveChangesAsync(ct);
         }
-        // Kontrolle kayıt arasında başka bir istek aynı noktaya sözleşme açtıysa kısmi unique index yakalar.
+        // If another request opened a contract at the same point between the check and the save, the partial unique index catches it.
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return Conflict("This consumption point already has an open subscription. Terminate it first.");

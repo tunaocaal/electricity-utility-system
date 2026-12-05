@@ -2,10 +2,10 @@ namespace Kcetas.Billing.Domain;
 
 public enum ServiceChargeType
 {
-    ReconnectionFee   // kesme-bağlama bedeli (SAH-06)
+    ReconnectionFee   // disconnection-reconnection fee (SAH-06)
 }
 
-// Tüketim dışı bir bedel: bir sonraki faturaya ayrı kalem olarak eklenir.
+// A non-consumption charge: added to the next invoice as a separate line.
 public sealed class ServiceCharge
 {
     public Guid Id { get; private set; }
@@ -14,12 +14,12 @@ public sealed class ServiceCharge
     public string Description { get; private set; } = "";
     public decimal Amount { get; private set; }
 
-    // Bedeli doğuran iş emri: aynı iş emrinden iki bedel çıkmasın (unique, idempotency).
+    // The work order that caused the charge: one work order cannot produce two charges (unique, idempotency).
     public Guid SourceWorkOrderId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    // Faturaya eklendiyse o fatura; fatura iptal edilirse yeniden boşalır.
+    // The invoice it was added to; cleared again if that invoice is cancelled.
     public Guid? BilledInvoiceId { get; private set; }
 
     private ServiceCharge() { }

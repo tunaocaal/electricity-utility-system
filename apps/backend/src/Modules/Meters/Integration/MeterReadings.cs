@@ -19,7 +19,7 @@ internal sealed class MeterReadings(MetersDbContext db) : IMeterReadings
             return null;
         }
 
-        // Sadece bu takılmadan sonraki okumalar: sayaç daha önce başka noktadaysa oradaki okumalar sayılmaz.
+        // Only readings after this installation: if the meter was at another point before, the readings there do not count.
         return await db.MeterReadings
             .Where(x => x.MeterId == meter.Id && x.ConsumptionPointId == consumptionPointId
                         && x.ReadAt >= meter.InstalledAt && x.Value != null

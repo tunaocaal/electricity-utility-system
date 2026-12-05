@@ -6,17 +6,17 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Kcetas.Auth.Infrastructure;
 
-// Giriş uçlarına IP başına istek sınırı. Hesap kilidinden farkı:
-//   kilit       -> tek bir HESABA çok deneme (biri ali@'nin şifresini deniyor)
-//   rate limit  -> tek bir IP'den çok istek (biri 1000 farklı e-postayı deniyor)
-// İkisi birlikte kaba kuvvet saldırısını yavaşlatır.
+// Per-IP request limit on the sign-in endpoints. The difference from the account lock:
+//   lock       -> many attempts on ONE ACCOUNT (someone is trying ali@'s password)
+//   rate limit -> many requests from ONE IP (someone is trying 1000 different emails)
+// Together they slow down brute-force attacks.
 public static class AuthRateLimits
 {
     public const string Policy = "auth";
 
     public const int DefaultPermitLimit = 10;
 
-    // AUTH_RATE_LIMIT_PER_MINUTE ile değiştirilebilir (entegrasyon testleri çok sayıda giriş yapar).
+    // Can be changed with AUTH_RATE_LIMIT_PER_MINUTE (the integration tests sign in many times).
     public const string PermitLimitKey = "AUTH_RATE_LIMIT_PER_MINUTE";
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
@@ -26,16 +26,16 @@ public static class AuthRateLimits
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            // İstemciye ne kadar beklemesi gerektiğini söyle (Retry-After: saniye).
+            // Tell the client how long to wait (Retry-After: seconds).
             options.OnRejected = (context, _) =>
             {
                 context.HttpContext.Response.Headers.RetryAfter = ((int)Window.TotalSeconds).ToString();
                 return ValueTask.CompletedTask;
             };
 
-            // Her IP'nin kendi sayacı: dakikada permitLimit (varsayılan 10) istek, fazlası beklemeden reddedilir.
-            // Not: API ileride bir proxy (nginx vb.) arkasına girerse RemoteIpAddress proxy'nin IP'si
-            // olur; o zaman ForwardedHeaders ayarı gerekir, yoksa herkes aynı sayacı paylaşır.
+            // Each IP has its own counter: permitLimit (default 10) requests per minute; extra requests are
+            // rejected without waiting. Note: behind a proxy (nginx etc.) RemoteIpAddress is the proxy's IP;
+            // ForwardedHeaders must then be configured (TRUSTED_PROXIES), otherwise everyone shares one counter.
             options.AddPolicy(Policy, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

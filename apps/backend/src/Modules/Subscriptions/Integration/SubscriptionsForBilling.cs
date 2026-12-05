@@ -17,7 +17,7 @@ internal sealed class SubscriptionsForBilling(SubscriptionsDbContext db) : ISubs
             select new SubscriptionBillingInfo(
                 s.Id,
                 s.Number,
-                // Hiç aktifleşmemiş (bekleyen) sözleşmenin faturası olmaz.
+                // A contract that was never activated (still waiting) has no invoices.
                 s.ActivatedAt != null && (s.Status == SubscriptionStatus.Active
                                           || s.Status == SubscriptionStatus.Suspended
                                           || s.Status == SubscriptionStatus.Terminated),

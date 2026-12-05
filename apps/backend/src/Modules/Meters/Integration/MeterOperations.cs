@@ -7,7 +7,7 @@ using Npgsql;
 
 namespace Kcetas.Meters.Integration;
 
-// IMeterOperations'ın uygulaması. Her komut açık bir transaction içinde: ya hepsi ya hiçbiri.
+// Implementation of IMeterOperations. Every command runs in an explicit transaction: all or nothing.
 internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : IMeterOperations
 {
     public Task<MeterOperationResult> InstallAsync(InstallMeterCommand c, CancellationToken ct) =>
@@ -31,7 +31,7 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
             var meter = await db.Meters.FirstOrDefaultAsync(x => x.ConsumptionPointId == c.ConsumptionPointId, ct);
             if (meter is null) return new(MeterOperationStatus.NoMeterAtPoint);
 
-            // Önce son endeks (sayaç takılıyken okunur), sonra sökme.
+            // Final index first (read while the meter is installed), then removal.
             var reading = await AddReading(meter, ReadingType.Final, c.FinalReading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
             if (!reading.Succeeded) return reading;
 
@@ -53,16 +53,16 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
             var final = await AddReading(oldMeter, ReadingType.MeterChange, c.OldMeterFinalReading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
             if (!final.Succeeded) return final;
 
-            // Eskiyi söküp KAYDET, sonra yeniyi tak: ikisi aynı SaveChanges'te olsaydı EF güncellemeleri
-            // hangi sırayla yollayacağını garanti etmez; yeni sayaç önce yazılırsa "bir noktada tek sayaç"
-            // unique index'i patlardı. Aynı transaction içinde iki ayrı SaveChanges bu yüzden.
+            // Remove the old one and SAVE, then install the new one: in a single SaveChanges EF does not
+            // guarantee the order of the updates; if the new meter were written first, the "one meter per
+            // point" unique index would fail. Hence two separate SaveChanges in the same transaction.
             oldMeter.Remove();
             await db.SaveChangesAsync(ct);
 
             newMeter.Install(c.ConsumptionPointId, c.DoneAt, c.SealNumber);
             await db.SaveChangesAsync(ct);
 
-            // Aynı an olabilir: eski ve yeni sayacın okumaları farklı sayaçlara ait, çakışmazlar.
+            // Can be the same moment: the readings of the old and the new meter belong to different meters, they do not clash.
             return await AddReading(newMeter, ReadingType.MeterChange, c.NewMeterInitialReading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
         }, ct);
 
@@ -72,7 +72,7 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
             var meter = await db.Meters.FirstOrDefaultAsync(x => x.ConsumptionPointId == c.ConsumptionPointId, ct);
             if (meter is null) return new(MeterOperationStatus.NoMeterAtPoint);
 
-            // Kesmede sayaç yeniden mühürlenir (müdahale edilirse kırılır).
+            // The meter is resealed on disconnection (the seal breaks if tampered with).
             meter.Reseal(c.SealNumber);
 
             return await AddReading(meter, ReadingType.Disconnection, c.Reading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
@@ -97,7 +97,7 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
         return new(MeterOperationStatus.Done);
     }
 
-    // Ortak iskelet: idempotency kontrolü + transaction + hata olursa geri al.
+    // Shared skeleton: idempotency check + transaction + rollback on error.
     private async Task<MeterOperationResult> Run(Guid workOrderId, Func<Task<MeterOperationResult>> operation, CancellationToken ct)
     {
         if (await db.MeterReadings.AnyAsync(x => x.WorkOrderId == workOrderId, ct))
@@ -118,7 +118,7 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
             else
             {
                 await tx.RollbackAsync(ct);
-                db.ChangeTracker.Clear();   // yarım kalan değişiklikler bu DbContext'te asılı kalmasın
+                db.ChangeTracker.Clear();   // so half-applied changes do not linger in this DbContext
             }
 
             return result;
@@ -131,7 +131,7 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
         }
     }
 
-    // İş emrinden gelen okuma. Kurallar domain'de (MeterReading.Record); burada sadece önceki geçerli okumayı bulup veriyoruz.
+    // A reading from a work order. The rules are in the domain (MeterReading.Record); here we only find the previous valid reading and pass it.
     private async Task<MeterOperationResult> AddReading(
         Meter meter, ReadingType type, decimal value, DateTimeOffset at, Guid userId, Guid workOrderId, CancellationToken ct)
     {
@@ -154,7 +154,7 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
 
         var hasReadingSinceInstall = previous is not null && previous.ReadAt >= meter.InstalledAt;
 
-        // İlk okuma kuralı için: bağlamada sayaç az önce takıldı, ondan sonraki okuma yok.
+        // For the initial reading rule: on installation the meter was just installed, there is no reading after that.
         var reading = MeterReading.Record(
             meter, type, ReadingSource.Manual, value, previous,
             hasReadingSinceInstall: type == ReadingType.Initial ? false : hasReadingSinceInstall,

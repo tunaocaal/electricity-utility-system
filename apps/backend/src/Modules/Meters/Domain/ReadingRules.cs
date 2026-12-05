@@ -2,18 +2,18 @@ using System.Globalization;
 
 namespace Kcetas.Meters.Domain;
 
-// Okuma doğrulama kuralları ve eşikleri tek yerde.
-// Aşırı tüketim katsayısı parametre tablosundan gelir (Settings: readings.high_consumption_factor).
+// Reading validation rules and thresholds in one place. The high consumption factor comes from the
+// parameter table (Settings: readings.high_consumption_factor).
 public static class ReadingRules
 {
-    // Günlük tüketim, son dönemlerin günlük ortalamasının bu katını aşarsa "aşırı tüketim". Parametre yoksa bu.
+    // Daily consumption above this multiple of the recent daily average is "high consumption". Used when there is no parameter.
     public const decimal DefaultHighConsumptionFactor = 3m;
 
-    // Ortalama için bakılan son geçerli okuma aralığı sayısı.
+    // Number of recent valid reading intervals used for the average.
     public const int TypicalWindow = 3;
 
-    // Gereksinim 10.1: aşırı tüketim veya sıfır tüketim anomali kontrolüne düşer.
-    // Sadece rutin okumada bakılır: ilk/son/kesme/değişim okumaları operasyonel, kısa aralıklı olabilir.
+    // Requirement 10.1: high or zero consumption goes to the anomaly check. Only for routine readings:
+    // initial/final/disconnection/replacement readings are operational and may be close together.
     public static (bool IsAnomaly, string? Reason) CheckAnomaly(
         ReadingType type,
         decimal? consumption,
@@ -39,7 +39,7 @@ public static class ReadingRules
 
             if (daily > typicalDailyConsumption.Value * highConsumptionFactor)
             {
-                // InvariantCulture: sunucu Türkçe kültürde çalışsa da İngilizce mesajda "70.83" yazsın, "70,83" değil.
+                // InvariantCulture: even if the server runs in a Turkish culture, the English message says "70.83", not "70,83".
                 return (true, string.Create(CultureInfo.InvariantCulture,
                     $"Daily consumption {daily:0.##} kWh is more than {highConsumptionFactor}x the usual {typicalDailyConsumption.Value:0.##} kWh."));
             }
@@ -48,7 +48,7 @@ public static class ReadingRules
         return (false, null);
     }
 
-    // Son geçerli okumalardan (yeniden eskiye) günlük ortalama tüketim; hesaplanamıyorsa null.
+    // Average daily consumption from recent valid readings (newest first); null if it cannot be calculated.
     public static decimal? TypicalDailyConsumption(IReadOnlyList<MeterReading> validReadingsNewestFirst)
     {
         var totals = 0m;

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Kcetas.Subscriptions.Features.ListSubscribers;
 
 // GET /subscribers?search=ahmet&type=Individual&page=1&pageSize=20
-// search: 10-11 haneli sayıysa VKN/TCKN ile birebir; değilse ad, soyad ya da unvanda geçen metin.
+// search: an exact tax number / national id match for a 10-11 digit number; otherwise text in the first name, last name or company name.
 [ApiController]
 [Route("subscribers")]
 [Authorize]
@@ -43,12 +43,13 @@ public class ListSubscribersController(SubscriptionsDbContext db) : ControllerBa
             }
             else
             {
-                // ILIKE: Postgres'te büyük/küçük harf duyarsız LIKE. % ve _ kullanıcıdan gelirse
-                // joker karakter olmasın diye kaçırıyoruz.
+                // ILIKE: case-insensitive LIKE in Postgres. % and _ from the user are escaped so
+                // they are not wildcards.
                 var pattern = "%" + search.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
 
-                // Kaçış karakteri açıkça "\\": Npgsql varsayılanda ESCAPE '' üretir (kaçış kapalı), o zaman
-                // yukarıdaki "\%" düz metin aranırdı. Arama trigram index'iyle hızlı (bkz. AddSubscriberSearchIndex migration'ı).
+                // The escape character is given explicitly as "\\": by default Npgsql emits ESCAPE '' (escaping off), and then
+                // the "\%" above would be searched literally. The search is fast with the trigram index (see the
+                // AddSubscriberSearchIndex migration).
                 query = query.Where(x =>
                     EF.Functions.ILike(x.FirstName + " " + x.LastName, pattern, @"\") ||
                     EF.Functions.ILike(x.CompanyName!, pattern, @"\"));

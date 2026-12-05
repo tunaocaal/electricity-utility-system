@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Locations.Features.ListProvinces;
 
-// GET /provinces -> 81 ilin listesi, plaka koduna göre sıralı.
+// GET /provinces -> the 81 provinces, sorted by plate code.
 [ApiController]
 [Route("provinces")]
 public class ListProvincesController(LocationsDbContext db) : ControllerBase
@@ -15,7 +15,7 @@ public class ListProvincesController(LocationsDbContext db) : ControllerBase
     {
         var provinces = await db.Provinces
             .OrderBy(x => x.Id)
-            // Entity yerine response'a çevir; SQL de sadece bu kolonları seçer.
+            // Map to the response instead of the entity; the SQL selects only these columns too.
             .Select(x => new ProvinceResponse(x.Id, x.Name))
             .ToListAsync(ct);
 

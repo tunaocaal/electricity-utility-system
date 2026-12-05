@@ -10,26 +10,26 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kcetas.Billing;
 
-// Tarifeler ve faturalar. Subscriptions (sözleşme, tüketici grubu) ve Meters (okumalar) modüllerine
-// sadece Contracts üzerinden bağlı.
+// Tariffs and invoices. Depends on Subscriptions (contract, consumer group) and Meters (readings)
+// only through Contracts.
 public static class BillingModule
 {
     public static IMvcBuilder AddBillingModule(this IMvcBuilder mvc, string connectionString)
     {
         mvc.Services.AddDbContext<BillingDbContext>((sp, options) =>
-            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            // EF listeners from DI (the audit log interceptor when the Audit module is registered); the module does not know Audit.
             options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", BillingDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);
 
-        // Entegrasyon outbox'ı: mock dış sistem (tek örnek, durumu bellekte), gönderici ve arka plan işçisi.
+        // Integration outbox: mock external system (single instance, state in memory), dispatcher and background worker.
         mvc.Services.AddSingleton<MockIntegrationClient>();
         mvc.Services.AddSingleton<IIntegrationClient>(sp => sp.GetRequiredService<MockIntegrationClient>());
         mvc.Services.AddScoped<OutboxDispatcher>();
         mvc.Services.AddHostedService<OutboxWorker>();
 
-        // Diğer modüllerin sorduğu / bildirdiği arayüzler (bkz. Contracts).
+        // Interfaces other modules query / notify (see Contracts).
         mvc.Services.AddScoped<IDebts, Debts>();
         mvc.Services.AddScoped<IInvoiceLookup, InvoiceLookup>();
         mvc.Services.AddScoped<IServiceCharges, ServiceCharges>();

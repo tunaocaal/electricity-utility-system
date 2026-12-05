@@ -11,9 +11,9 @@ namespace Kcetas.Subscriptions.Features.TerminateSubscription;
 
 public sealed record TerminateSubscriptionRequest([Required] DateOnly? EndDate);
 
-// POST /subscriptions/{id}/terminate -> sözleşmeyi bitir (henüz aktif olmayanı da: vazgeçildi).
-// Zaten bitmişse 409; bitiş başlangıçtan önceyse 400.
-// "Durum değiştiren bir eylem" olduğu için PUT/PATCH değil, adı konmuş bir POST.
+// POST /subscriptions/{id}/terminate -> end the contract (also one not yet active: withdrawn).
+// 409 if already ended; 400 if the end is before the start. An action that changes state, so a
+// named POST rather than PUT/PATCH.
 [ApiController]
 [Route("subscriptions/{id:guid}/terminate")]
 [Authorize]
@@ -42,9 +42,8 @@ public class TerminateSubscriptionController(SubscriptionsDbContext db, IWorkOrd
 
         var wasInUse = subscription.Terminate(request.EndDate.Value, clock.GetUtcNow());
 
-        // Kullanımdaki (aktif/askıda) sözleşme bittiyse nokta "pasif"e düşer. Aynı DbContext:
-        // sözleşme + nokta TEK SaveChanges'te, yani tek transaction'da yazılır.
-        // (ABN-06 son okuma iş emri + kapanış faturası, o modüller gelince buraya bağlanacak.)
+        // If a contract in use (active/suspended) ended, the point becomes "passive". Same
+        // DbContext: contract + point in ONE SaveChanges, i.e. one transaction.
         if (wasInUse)
         {
             var point = await db.ConsumptionPoints.FirstAsync(x => x.Id == subscription.ConsumptionPointId, ct);
@@ -53,8 +52,9 @@ public class TerminateSubscriptionController(SubscriptionsDbContext db, IWorkOrd
 
         await db.SaveChangesAsync(ct);
 
-        // ABN-06: kullanımdaki sözleşme bittiyse son okuma iş emri açılır (tamamlanınca kapanış faturası kesilir).
-        // Fesih kaydedildikten SONRA, ayrı modülde: iş emri açılamazsa fesih geri alınmaz, cevapta belirtilir.
+        // ABN-06: if a contract in use ended, a final reading work order is opened (when it completes, the closing
+        // invoice is issued). AFTER the termination is saved, in another module: if the work order cannot be
+        // opened the termination is not rolled back; the response says so.
         Guid? finalReadingWorkOrderId = null;
         if (wasInUse && User.GetUserId() is { } userId)
         {

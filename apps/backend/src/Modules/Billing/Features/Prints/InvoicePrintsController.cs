@@ -13,15 +13,15 @@ public sealed record PrintInvoiceRequest(
     [Required] DeliveryChannel? DeliveryChannel,
     [Required, MaxLength(InvoicePrint.DeviceIdMaxLength)] string DeviceId,
     [MaxLength(InvoicePrint.ReasonMaxLength)] string? Reason,
-    // Cihazda çıktının alındığı an (çevrimdışı çalışıp sonra gönderiyorsa); verilmezse şimdi.
+    // When it was printed on the device (if it works offline and sends later); now when omitted.
     DateTimeOffset? PrintedAt);
 
 public sealed record InvoicePrintResponse(
     Guid Id, Guid InvoiceId, int CopyNumber, PrintFormat Format, DeliveryChannel DeliveryChannel, string DeviceId,
     string? Reason, DateTimeOffset PrintedAt, Guid PrintedByUserId, string? Content, string? DocumentPath);
 
-//   POST /invoices/{id}/prints  -> çıktı al (termal metin ya da mock PDF yolu) ve logla
-//   GET  /invoices/{id}/prints  -> çıktı geçmişi
+// POST /invoices/{id}/prints  -> print (thermal text or mock PDF path) and log it
+//   GET  /invoices/{id}/prints  -> print history
 [ApiController]
 [Route("invoices/{id:guid}/prints")]
 [Authorize]
@@ -55,7 +55,7 @@ public class InvoicePrintsController(BillingDbContext db, TimeProvider clock) : 
         db.InvoicePrints.Add(print);
         await db.SaveChangesAsync(ct);
 
-        // Gerçek PDF üretimi MVP dışı (6.3): mock yol döner.
+        // Real PDF generation is out of the MVP scope (6.3): a mock path is returned.
         var content = print.Format == PrintFormat.Thermal ? InvoicePrint.RenderThermal(invoice, print.CopyNumber) : null;
         var path = print.Format == PrintFormat.Pdf ? $"mock://invoices/{invoice.Number}-{print.CopyNumber}.pdf" : null;
 

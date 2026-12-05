@@ -14,7 +14,7 @@ public sealed record AuditEntryResponse(
     string Schema, string Table, string EntityId, AuditAction Action, JsonElement Changes);
 
 // GET /audit-logs?schema=subscriptions&table=subscriptions&entityId=...&userId=...&from=...&to=...
-// Bir kaydın tüm geçmişi ya da bir kullanıcının işlemleri (Admin, denetçi).
+// The full history of a record or the actions of a user (Admin, auditor).
 [ApiController]
 [Route("audit-logs")]
 [Authorize(Policy = AuthPolicies.ViewAuditLog)]

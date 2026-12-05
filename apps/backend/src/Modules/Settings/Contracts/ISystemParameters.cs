@@ -1,15 +1,15 @@
 namespace Kcetas.Settings.Contracts;
 
-// Gereksinim 10.2: işletme parametreleri koddan değil parametre tablosundan okunur.
-// Modüller bu sözleşmeyi kullanır; değerler Admin tarafından PUT /parameters/{key} ile değiştirilir.
+// Requirement 10.2: operating parameters are read from the parameter table, not from code. Modules
+// use this contract; Admin changes the values with PUT /parameters/{key}.
 public sealed record SystemParameters(
-    int DueDays,                        // fatura tarihinden son ödeme tarihine gün
-    int DisconnectionWaitBusinessDays,  // kesme uyarısından sonra beklenen iş günü
-    decimal ReconnectionFee,            // kesme-bağlama bedeli (TL, KDV hariç)
-    decimal HighConsumptionFactor,      // günlük tüketim ortalamanın bu katını aşarsa anomali
-    int OutboxMaxAttempts,              // entegrasyon mesajı en fazla kaç kez denenir
-    bool RequireFieldPhoto,             // bağlama/değişim/sökme/kesme iş emri fotoğrafsız tamamlanamaz
-    int ComplaintResponseDays);         // itiraz / şikâyete en geç kaç günde cevap verilir
+    int DueDays,                        // days from the invoice date to the due date
+    int DisconnectionWaitBusinessDays,  // business days to wait after the disconnection warning
+    decimal ReconnectionFee,            // disconnection-reconnection fee (TRY, excluding VAT)
+    decimal HighConsumptionFactor,      // anomaly when daily consumption exceeds this multiple of the average
+    int OutboxMaxAttempts,              // how many times an integration message is attempted at most
+    bool RequireFieldPhoto,             // installation/replacement/removal/disconnection work orders cannot be completed without a photo
+    int ComplaintResponseDays);         // maximum days to answer an objection / complaint
 
 public interface ISystemParameters
 {

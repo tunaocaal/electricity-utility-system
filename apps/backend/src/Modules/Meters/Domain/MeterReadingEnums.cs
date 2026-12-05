@@ -1,37 +1,37 @@
 namespace Kcetas.Meters.Domain;
 
-// Okuma tipi (gereksinim 5.1.1): faturaya etkisi farklı.
+// Reading type (requirement 5.1.1): each affects the invoice differently.
 public enum ReadingType
 {
-    Initial,        // ilk okuma: yeni sözleşme / sayaç bağlama başlangıcı (baz endeks)
-    Periodic,       // rutin dönem okuması
-    Final,          // son okuma: fesih, sökme öncesi
-    Disconnection,  // kesme anındaki endeks
-    MeterChange     // sayaç değişimi (eski sayacın son / yeni sayacın ilk endeksi)
+    Initial,        // initial reading: start of a new contract / meter installation (base index)
+    Periodic,       // routine period reading
+    Final,          // final reading: termination, before removal
+    Disconnection,  // the index at the moment of disconnection
+    MeterChange     // meter replacement (final index of the old meter / initial index of the new one)
 }
 
-// Okumanın nereden geldiği.
+// Where the reading came from.
 public enum ReadingSource
 {
-    Manual,   // saha personeli
-    Remote    // OSOS (otomatik sayaç okuma sistemi) benzeri uzaktan okuma
+    Manual,   // field staff
+    Remote    // remote reading similar to AMR (automatic meter reading system)
 }
 
-// Okuma durumu (gereksinim 3.1). Faturaya sadece Approved okumalar girer.
+// Reading status (requirement 3.1). Only Approved readings go into invoices.
 public enum ReadingStatus
 {
-    PendingReview,  // anomali var: bir yetkili bakmalı
-    Approved,       // faturaya esas alınabilir
-    Rejected,       // hatalı okuma: hiçbir hesaba girmez
-    Billed          // faturaya aktarıldı (faturalama modülü işaretler)
+    PendingReview,  // anomaly: someone must look at it
+    Approved,       // can be used for billing
+    Rejected,       // wrong reading: not used in any calculation
+    Billed          // billed (marked by the billing module)
 }
 
-// Sayaç okunamadıysa nedeni (o zaman Value boştur).
+// Why the meter could not be read (Value is empty then).
 public enum UnreadableReason
 {
-    PremisesLocked,   // kapı/bina kilitli, kimse yok
-    NoAccess,         // sayaca ulaşılamıyor (pano kapalı, yüksekte...)
-    MeterDamaged,     // sayaç kırık / ekranı okunmuyor
-    DangerousAnimal,  // köpek vb.
+    PremisesLocked,   // door/building locked, nobody home
+    NoAccess,         // the meter cannot be reached (panel closed, too high...)
+    MeterDamaged,     // meter broken / display unreadable
+    DangerousAnimal,  // dog etc.
     Other
 }

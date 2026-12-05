@@ -3,14 +3,15 @@ using Kcetas.Documents.Contracts;
 
 namespace Kcetas.Documents.Domain;
 
-// Belge metadata'sı. İçerik ayrı tabloda (DocumentContent): listelerken megabaytlar okunmasın.
-// MVP'de içerik Postgres'te (yedekle birlikte gelir, transaction'lı); üretimde nesne deposu (S3 vb.) olur.
+// Document metadata. The content is in a separate table (DocumentContent) so listing does not read
+// megabytes. In the MVP the content is in Postgres (included in backups, transactional); in production it
+// would be an object store (S3 etc.).
 public sealed class Document
 {
     public const int FileNameMaxLength = 200;
     public const int MaxSizeBytes = 10 * 1024 * 1024;
 
-    // İzin verilen türler. Tarayıcının söylediği Content-Type'a güvenilmez: içerik imzasından (magic bytes) bulunur.
+    // Allowed types. The Content-Type the browser sends is not trusted: the type is detected from the content signature (magic bytes).
     public static readonly IReadOnlyList<string> AllowedContentTypes = ["image/jpeg", "image/png", "application/pdf", "text/plain"];
 
     private Document() { }
@@ -58,7 +59,7 @@ public sealed class Document
         return document;
     }
 
-    // Kimlik belgesi ve sözleşme kişisel veri içerir: sadece kişisel veri yetkisi olan roller indirir.
+    // Identity documents and contracts contain personal data: only roles with personal data rights can download them.
     public bool ContainsPersonalData => Kind is DocumentKind.Contract or DocumentKind.IdentityDocument;
 
     public static string? DetectContentType(ReadOnlySpan<byte> content)
@@ -67,7 +68,7 @@ public sealed class Document
         if (content.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) return "image/png";
         if (content.StartsWith("%PDF-"u8)) return "application/pdf";
 
-        // Düz metin: geçerli UTF-8 ve kontrol karakteri yok (satır sonu ve sekme hariç).
+        // Plain text: valid UTF-8 and no control characters (except line breaks and tabs).
         try
         {
             var text = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true).GetString(content);
@@ -79,7 +80,7 @@ public sealed class Document
         }
     }
 
-    // Yol ve tehlikeli karakterler atılır (indirmede Content-Disposition'a girer).
+    // Paths and dangerous characters are removed (the name goes into Content-Disposition on download).
     private static string SafeFileName(string name)
     {
         var file = Path.GetFileName(name.Replace('\\', '/'));

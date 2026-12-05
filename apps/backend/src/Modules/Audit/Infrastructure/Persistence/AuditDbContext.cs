@@ -31,7 +31,7 @@ public class AuditDbContext(DbContextOptions<AuditDbContext> options) : DbContex
             entity.Property(x => x.Action).HasColumnName("action").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Changes).HasColumnName("changes").HasColumnType("jsonb");
 
-            // "Bu kaydın geçmişi" ve "bu kullanıcının işlemleri" sorguları.
+            // "History of this record" and "actions of this user" queries.
             entity.HasIndex(x => new { x.Schema, x.Table, x.EntityId, x.OccurredAt });
             entity.HasIndex(x => new { x.UserId, x.OccurredAt });
             entity.HasIndex(x => x.OccurredAt);

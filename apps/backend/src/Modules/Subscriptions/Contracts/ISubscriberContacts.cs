@@ -1,6 +1,6 @@
 namespace Kcetas.Subscriptions.Contracts;
 
-// Bildirim göndermek için abonenin iletişim bilgisi ve izinleri.
+// The subscriber's contact details and consents, for sending notifications.
 public interface ISubscriberContacts
 {
     Task<SubscriberContact?> FindAsync(Guid subscriberId, CancellationToken ct);

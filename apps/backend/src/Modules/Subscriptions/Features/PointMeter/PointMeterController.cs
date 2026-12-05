@@ -10,14 +10,13 @@ namespace Kcetas.Subscriptions.Features.PointMeter;
 
 public sealed record InstallMeterRequest([Required] Guid? MeterId);
 
-// Bir tüketim noktasındaki sayaç:
-//   GET    /consumption-points/{id}/meter  -> takılı sayaç (yoksa 404)
-//   PUT    /consumption-points/{id}/meter  -> depodaki bir sayacı tak
-//   DELETE /consumption-points/{id}/meter  -> takılı sayacı sök
-//
-// Tutarlılık: sayacın hangi noktada olduğu bilgisini SADECE Meters tutuyor (Meter.ConsumptionPointId).
-// Subscriptions tarafında ayrıca "noktanın sayacı" kolonu yok. Böylece bir işlem tek modülün tek
-// veritabanı kaydıyla biter; "Meters kaydetti, Subscriptions kaydedemedi" gibi yarım kalma olmaz.
+// The meter at a consumption point:
+//   GET    /consumption-points/{id}/meter  -> the installed meter (404 if none)
+//   PUT    /consumption-points/{id}/meter  -> install a meter from stock
+//   DELETE /consumption-points/{id}/meter  -> remove the installed meter
+// || Consistency: ONLY Meters knows which point a meter is at (Meter.ConsumptionPointId). Subscriptions has no
+// separate "the point's meter" column. So an operation ends with a single save in a single module; there is no
+// half-done state like "Meters saved, Subscriptions could not".
 [ApiController]
 [Route("consumption-points/{id:guid}/meter")]
 [Authorize]
@@ -36,8 +35,8 @@ public class PointMeterController(SubscriptionsDbContext db, IMeterInstallations
         return meter is null ? NotFound("No meter is installed at this consumption point.") : Ok(meter);
     }
 
-    // Sahada bağlama/sökme artık iş emriyle yapılır (endeks + mühür zorunlu). Bu doğrudan uçlar
-    // sadece Admin'e açık: veri düzeltme / acil durum için.
+    // In the field, installation/removal is now done through work orders (index + seal
+    // required). These direct endpoints are Admin-only: for data fixes / emergencies.
     [HttpPut]
     [Authorize(Policy = AuthPolicies.ManageMeterInstallations)]
     public async Task<IActionResult> Install(Guid id, InstallMeterRequest request, CancellationToken ct)

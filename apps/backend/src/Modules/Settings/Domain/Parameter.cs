@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Kcetas.Settings.Domain;
 
-// Bir parametrenin tanımı: anahtarı, varsayılanı ve izin verilen aralığı. Tanımlar kodda, DEĞERLER tabloda.
+// A parameter's definition: its key, default and allowed range. Definitions are in code, VALUES in the table.
 public sealed record ParameterDefinition(string Key, decimal Default, decimal Min, decimal Max, bool IsInteger, string Description);
 
 public static class ParameterKeys

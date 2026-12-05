@@ -16,7 +16,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Kcetas.Auth;
 
-// Kullanıcılar ve giriş. Diğer modüller buna sadece Kcetas.Auth.Contracts üzerinden bağlanır.
+// Users and sign-in. Other modules depend on it only through Kcetas.Auth.Contracts.
 public static class AuthModule
 {
     public static IMvcBuilder AddAuthModule(
@@ -27,37 +27,38 @@ public static class AuthModule
         var services = mvc.Services;
 
         services.AddDbContext<AuthDbContext>((sp, options) =>
-            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            // EF listeners from DI (the audit log interceptor when the Audit module is registered); the module does not know Audit.
             options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", AuthDbContext.Schema)));
 
-        // Şifre hash'leme: ASP.NET Core'un hazır PasswordHasher'ı (ek paket gerekmez).
+        // Password hashing: ASP.NET Core's built-in PasswordHasher (no extra package).
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
-        // "Şu an saat kaç?" sorusu tek yerden: testte sabit bir saatle değiştirilebilir.
+        // "What time is it?" from one place: tests can replace it with a fixed clock.
         services.TryAddSingleton(TimeProvider.System);
 
-        // JWT üretici. Anahtar .env'den; yoksa uygulama hiç açılmaz.
+        // JWT issuer. The key comes from .env; without it the application does not start.
         var jwtSecret = configuration["JWT_SECRET"]
             ?? throw new InvalidOperationException("JWT_SECRET is missing.");
 
         services.AddSingleton(sp => new TokenIssuer(jwtSecret, sp.GetRequiredService<TimeProvider>()));
 
-        // Access + refresh token çiftini veren yardımcı (login ve refresh kullanır). DbContext'i
-        // kullandığı için scoped: her istekte yeni.
+        // Helper that issues the access + refresh token pair (used by login and refresh). Scoped
+        // because it uses the DbContext: new per request.
         services.AddScoped<Sessions>();
 
-        // Diğer modüllerin kullanıcılar hakkında sorduğu arayüz (bkz. Contracts/IUsers).
+        // The interface other modules use to ask about users (see Contracts/IUsers).
         services.AddScoped<IUsers, Users>();
 
-        // Gelen isteklerdeki "Authorization: Bearer <token>" başlığını doğrula.
-        // TokenIssuer'ın ürettiği token'larla aynı anahtar, issuer ve audience.
+        // Validate the "Authorization: Bearer <token>" header of incoming
+        // requests. Same key, issuer and audience as the tokens TokenIssuer
+        // creates.
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
-                // Claim adlarını olduğu gibi bırak ("sub" -> "sub"); yoksa .NET onları uzun
-                // XML adlarına çevirir (http://schemas.xmlsoap.org/.../nameidentifier).
+                // Keep claim names as they are ("sub" -> "sub"); otherwise .NET maps them
+                // to long XML names (http://schemas.xmlsoap.org/.../nameidentifier).
                 options.MapInboundClaims = false;
 
                 options.TokenValidationParameters = new TokenValidationParameters
@@ -65,15 +66,15 @@ public static class AuthModule
                     ValidIssuer = TokenIssuer.Issuer,
                     ValidAudience = TokenIssuer.Audience,
                     IssuerSigningKey = TokenIssuer.CreateKey(jwtSecret),
-                    // User.IsInRole / [Authorize(Roles=...)] hangi claim'e baksın; User.Identity.Name hangisi.
+                    // Which claim User.IsInRole / [Authorize(Roles=...)] and User.Identity.Name read.
                     RoleClaimType = TokenIssuer.RoleClaim,
                     NameClaimType = AuthClaims.UserId,
-                    // Varsayılan 5 dk tolerans; süresi biten token 30 sn sonra reddedilsin.
+                    // The default tolerance is 5 minutes; reject an expired token after 30 seconds.
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };
             });
 
-        // Kim neyi yapabilir: tek yer. Admin her politikada var.
+        // Who can do what: one place. Admin is in every policy.
         services.AddAuthorization(options =>
         {
             void Policy(string name, params UserRole[] roles) =>
@@ -87,8 +88,9 @@ public static class AuthModule
             Policy(AuthPolicies.RecordPayments, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageTariffs, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageParameters);
-            // İtiraz / şikâyet: müşteri temsilcisi kaydeder, faturalama uzmanı fatura itirazını inceler.
-            // Metin kişisel bilgi içerebilir: okuma personeli görmez.
+            // Objections / complaints: the customer representative records them, the billing specialist
+            // reviews invoice objections. The text may contain personal information: meter readers do
+            // not see it.
             Policy(AuthPolicies.ManageComplaints, UserRole.CustomerRepresentative, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ViewComplaints, UserRole.CustomerRepresentative, UserRole.BillingSpecialist, UserRole.Auditor);
             Policy(AuthPolicies.ManageIntegrations, UserRole.IntegrationAdmin);
@@ -97,18 +99,18 @@ public static class AuthModule
             Policy(AuthPolicies.ViewReports, UserRole.Auditor, UserRole.BillingSpecialist, UserRole.FieldSupervisor, UserRole.IntegrationAdmin);
         });
 
-        // Denetçi salt okunur: GET dışındaki her isteği reddet (giriş/çıkış uçları hariç).
+        // The auditor is read-only: reject every request except GET (sign-in/sign-out endpoints excluded).
         mvc.AddMvcOptions(o => o.Filters.Add<ReadOnlyRoleFilter>());
 
-        // Giriş uçlarına IP başına istek sınırı (bkz. AuthRateLimits).
+        // Per-IP request limit on the sign-in endpoints (see AuthRateLimits).
         services.AddAuthRateLimits(int.TryParse(configuration[AuthRateLimits.PermitLimitKey], out var limit) && limit > 0
             ? limit
             : AuthRateLimits.DefaultPermitLimit);
 
-        // İlk admin: ADMIN_EMAIL + ADMIN_PASSWORD .env'de varsa uygulama açılırken oluşturulur.
+        // First admin: created at startup when ADMIN_EMAIL + ADMIN_PASSWORD are in .env.
         services.AddHostedService<AdminBootstrapper>();
 
-        // Eski oturum token'larının periyodik temizliği.
+        // Periodic cleanup of old session tokens.
         services.AddHostedService<RefreshTokenCleanup>();
 
         return mvc;

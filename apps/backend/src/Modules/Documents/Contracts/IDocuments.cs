@@ -1,6 +1,6 @@
 namespace Kcetas.Documents.Contracts;
 
-// Belgenin bağlı olduğu kayıt. Her sahibi olan modül kendi türü için IDocumentOwner kaydeder.
+// The record a document belongs to. Every owning module registers an IDocumentOwner for its own type.
 public enum DocumentOwnerType
 {
     Subscriber,
@@ -11,10 +11,10 @@ public enum DocumentOwnerType
 
 public enum DocumentKind
 {
-    Contract,           // sözleşme çıktısı (ABN-REQ-05)
-    IdentityDocument,   // kimlik / vekaletname vb. başvuru belgesi
+    Contract,           // contract document (ABN-REQ-05)
+    IdentityDocument,   // identity document / power of attorney and other application documents
     FieldReport,        // tutanak
-    MeterPhoto,         // sayaç / saha fotoğrafı
+    MeterPhoto,         // meter / field photo
     Other
 }
 
@@ -22,8 +22,8 @@ public sealed record NewDocument(
     DocumentOwnerType OwnerType, Guid OwnerId, DocumentKind Kind,
     string FileName, string ContentType, byte[] Content, Guid UploadedByUserId);
 
-// Diğer modüllerin belgeler hakkında yaptığı işler: sistemin ürettiği belgeyi saklamak (sözleşme çıktısı)
-// ve kural kontrolü (saha iş emri fotoğrafsız tamamlanamaz).
+// What other modules do with documents: store a system-generated document (contract document) and check
+// rules (a field work order cannot be completed without a photo).
 public interface IDocuments
 {
     Task<Guid> StoreAsync(NewDocument document, CancellationToken ct);
@@ -31,8 +31,9 @@ public interface IDocuments
     Task<int> CountAsync(DocumentOwnerType ownerType, Guid ownerId, IReadOnlyCollection<DocumentKind> kinds, CancellationToken ct);
 }
 
-// Belge yüklenirken "böyle bir kayıt var mı?" sorusu. Documents modülü sahibi olan modülleri tanımaz:
-// her modül kendi türü için bunu kaydeder (bkz. SubscriptionsModule, WorkOrdersModule, MetersModule).
+// The "does this record exist?" question when uploading a document. The Documents module does not
+// know the owning modules: each module registers this for its own type (see SubscriptionsModule,
+// WorkOrdersModule, MetersModule).
 public interface IDocumentOwner
 {
     DocumentOwnerType Type { get; }

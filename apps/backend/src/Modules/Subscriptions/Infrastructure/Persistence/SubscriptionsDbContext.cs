@@ -12,11 +12,11 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
     public DbSet<Subscriber> Subscribers => Set<Subscriber>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
 
-    // Sözleşme numaraları için Postgres sequence: her çağrıda bir sonraki sayı, eşzamanlı
-    // isteklerde bile iki sözleşme aynı numarayı almaz.
+    // Postgres sequence for contract numbers: the next number on every call, so two
+    // contracts never get the same number even with concurrent requests.
     public const string SubscriptionNumberSequence = "subscription_number_seq";
 
-    // Dışarıdan tekil kod gelmezse kullanılacak sıra (1000000001, 1000000002...).
+    // Sequence used when no unique code comes from outside (1000000001, 1000000002...).
     public const string UniqueCodeSequence = "consumption_point_code_seq";
 
     public const string SubscriberNumberSequence = "subscriber_number_seq";
@@ -27,7 +27,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
 
         modelBuilder.HasDefaultSchema(Schema);
 
-        // Trigram araması (ILIKE '%...%' için index): abone adı / unvan araması.
+        // Trigram search (an index for ILIKE '%...%'): subscriber name / company name search.
         modelBuilder.HasPostgresExtension("pg_trgm");
 
         modelBuilder.HasSequence<long>(SubscriptionNumberSequence).StartsAt(100_001);
@@ -41,8 +41,9 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.HasKey(x => x.Id);
 
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
-            // Değer verilmediyse (null) EF Core kolonu INSERT'e koymaz, veritabanı varsayılanı (sequence) çalışır;
-            // verildiyse o yazılır. Her iki durumda da INSERT sonrası değer nesneye okunur.
+            // When no value is given (null) EF Core leaves the column out of the INSERT and the database default
+            // (sequence) runs; when given, that value is written. Either way the value is read back into the
+            // object after the INSERT.
             entity.Property(x => x.UniqueCode).HasColumnName("unique_code").HasMaxLength(ConsumptionPoint.UniqueCodeMaxLength)
                 .HasDefaultValueSql($"nextval('{Schema}.{UniqueCodeSequence}')::text")
                 .ValueGeneratedOnAdd();
@@ -53,7 +54,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.Property(x => x.BuildingNo).HasColumnName("building_no").HasMaxLength(ConsumptionPoint.BuildingNoMaxLength);
             entity.Property(x => x.UnitNo).HasColumnName("unit_no").HasMaxLength(ConsumptionPoint.UnitNoMaxLength);
             entity.Property(x => x.AddressLine).HasColumnName("address_line").HasMaxLength(ConsumptionPoint.AddressLineMaxLength).IsRequired();
-            // 6 ondalık hane ≈ 10 cm hassasiyet.
+            // 6 decimal places ≈ 10 cm precision.
             entity.Property(x => x.Latitude).HasColumnName("latitude").HasPrecision(9, 6);
             entity.Property(x => x.Longitude).HasColumnName("longitude").HasPrecision(9, 6);
             entity.Property(x => x.ConnectionPowerKw).HasColumnName("connection_power_kw").HasPrecision(10, 2);
@@ -61,10 +62,10 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
 
-            // Liste ilçeye göre filtrelenir (?districtId=3807).
+            // The list is filtered by district (?districtId=3807).
             entity.HasIndex(x => x.DistrictId);
 
-            // Tekil kod sistem genelinde benzersiz (gereksinim 4.1.3).
+            // The unique code is unique system-wide (requirement 4.1.3).
             entity.HasIndex(x => x.UniqueCode).IsUnique();
         });
 
@@ -72,8 +73,9 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
         {
             entity.ToTable("subscribers", table =>
             {
-                // Veritabanı da türle alanların uyumunu korusun (kod hatası olsa bile):
-                // bireyselde TCKN dolu ve VKN boş, kurumsalda tersi.
+                // The database also guards that the fields match the type (even if the
+                // code has a bug): national id set and tax number empty for
+                // individuals, the opposite for corporates.
                 table.HasCheckConstraint(
                     "ck_subscribers_type_fields",
                     "(type = 'Individual' AND national_id IS NOT NULL AND first_name IS NOT NULL AND last_name IS NOT NULL AND tax_number IS NULL AND company_name IS NULL)" +
@@ -104,11 +106,12 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
 
-            // DisplayName hesaplanan bir değer, kolonu yok.
+            // DisplayName is a computed value, no column.
             entity.Ignore(x => x.DisplayName);
 
-            // Aynı TCKN / VKN ile iki abone olamaz. NULL'lar birbirine eşit sayılmaz,
-            // bu yüzden kurumsalların boş TCKN'leri çakışmaz.
+            // No two subscribers with the same national id / tax number. NULLs are
+            // not equal to each other, so the empty national ids of corporates do not
+            // clash.
             entity.HasIndex(x => x.NationalId).IsUnique();
             entity.HasIndex(x => x.TaxNumber).IsUnique();
             entity.HasIndex(x => x.Number).IsUnique();
@@ -125,7 +128,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.HasKey(x => x.Id);
 
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
-            // Değeri veritabanı verir; EF Core INSERT'ten sonra okuyup nesneye yazar.
+            // The database assigns the value; EF Core reads it back after the INSERT into the object.
             entity.Property(x => x.Number).HasColumnName("number")
                 .HasDefaultValueSql($"nextval('{Schema}.{SubscriptionNumberSequence}')")
                 .ValueGeneratedOnAdd();
@@ -147,13 +150,14 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
 
             entity.HasIndex(x => x.Number).IsUnique();
 
-            // Aynı modül: gerçek yabancı anahtarlar. Sözleşmesi olan abone/nokta silinemez.
+            // Same module: real foreign keys. A subscriber/point with contracts cannot be deleted.
             entity.HasOne<Subscriber>().WithMany().HasForeignKey(x => x.SubscriberId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ConsumptionPoint>().WithMany().HasForeignKey(x => x.ConsumptionPointId).OnDelete(DeleteBehavior.Restrict);
 
-            // Bir noktada aynı anda tek AÇIK sözleşme (ABN-01): bekleyen de sayılır, yoksa aynı noktaya
-            // iki "güvence bekliyor" sözleşme açılıp ikisi de aktifleşmeye çalışırdı. Feshedilenler
-            // filtre dışında: bir noktanın geçmişte birçok sözleşmesi olabilir.
+            // One OPEN contract per point at a time (ABN-01): waiting ones count too, otherwise two
+            // "waiting for deposit" contracts could be opened at the same point and both try to
+            // activate. Terminated ones are outside the filter: a point can have many contracts in its
+            // history.
             entity.HasIndex(x => x.ConsumptionPointId)
                 .IsUnique()
                 .HasFilter("status <> 'Terminated'")

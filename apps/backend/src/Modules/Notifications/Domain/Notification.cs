@@ -8,8 +8,9 @@ public enum NotificationChannel
     Email
 }
 
-// Gönderilen bildirimin kaydı (gereksinim 5.3: "bildirim kanalı, tarih/saat ve teslim sonucu loglanır").
-// Alıcı maskeli saklanır: log KVKK'ya takılmasın; gönderim anında tam adres kullanılır, saklanmaz.
+// Record of a sent notification (requirement 5.3: "the notification channel, date/time and delivery
+// result are logged"). The recipient is stored masked so the log stays KVKK-compliant; the full address
+// is used when sending, never stored.
 public sealed class Notification
 {
     public const int MessageMaxLength = 1000;
@@ -22,10 +23,10 @@ public sealed class Notification
     public string MaskedRecipient { get; private set; } = "";
     public string Message { get; private set; } = "";
 
-    // Aynı tür + konu + kanal için tek bildirim (unique).
+    // One notification per kind + subject + channel (unique).
     public string IdempotencyKey { get; private set; } = "";
 
-    public string DeliveryResult { get; private set; } = "";   // mock sağlayıcının cevabı
+    public string DeliveryResult { get; private set; } = "";   // response of the mock provider
     public DateTimeOffset SentAt { get; private set; }
 
     private Notification() { }
@@ -53,7 +54,7 @@ public sealed class Notification
 
     public static string Key(NotificationKind kind, Guid relatedId, NotificationChannel channel) => $"{kind}:{relatedId:N}:{channel}";
 
-    // Kanal seçimi (saf fonksiyon, test edilebilir).
+    // Channel selection (pure function, testable).
     public static IReadOnlyList<NotificationChannel> ChannelsFor(bool mandatory, string? phone, string? email, bool smsConsent, bool emailConsent)
     {
         var channels = new List<NotificationChannel>();

@@ -14,31 +14,30 @@ using Microsoft.Extensions.Logging;
 
 namespace Kcetas.Audit.Infrastructure;
 
-// Bütün modüllerin DbContext'lerine takılan SaveChanges dinleyicisi. Modüller Audit'i tanımaz:
-// AddDbContext'te DI'daki IInterceptor'ları eklerler, Audit modülü kayıtlıysa bu sınıf onların arasındadır.
-//
-// İki aşama:
-//   SavingChanges (kayıttan ÖNCE): neyin değişeceğini ve eski değerleri yakala (kayıttan sonra eski değerler kaybolur).
-//   SavedChanges  (kayıt BAŞARILI olunca): yeni değerleri (veritabanının ürettikleri dahil) ekle ve audit tablosuna yaz.
-// Kayıt başarısız olursa hiçbir şey yazılmaz.
-//
-// Bilinçli ödünleşim: audit kaydı iş kaydından SONRA, ayrı bir işlemde yazılır. İş kaydı olup audit yazılamazsa
-// hata loglanır (iş geri alınmaz). Tam atomik olması için her modülün kendi audit tablosu gerekirdi.
+// SaveChanges listener attached to the DbContexts of every module. Modules do not know Audit: they add the IInterceptors
+// from DI in AddDbContext, and when the Audit module is registered this class is one of them.
+// Two stages:
+//   SavingChanges (BEFORE the save): capture what will change and the old values (they are lost after the save).
+//   SavedChanges  (when the save SUCCEEDS): add the new values (including database-generated ones) and write the audit rows.
+// If the save fails nothing is written.
+// Deliberate trade-off: the audit row is written AFTER the business change, in a separate operation. If the business change
+// is saved but the audit cannot be written, the error is logged (the change is not rolled back). Full atomicity would need
+// an audit table in every module.
 public sealed class AuditInterceptor(
     IHttpContextAccessor http,
     IServiceScopeFactory scopes,
     TimeProvider clock,
     ILogger<AuditInterceptor> logger) : SaveChangesInterceptor
 {
-    // Alan adları da camelCase (sözlük anahtarları varsayılanda olduğu gibi kalırdı: "FailedLoginCount").
+    // Field names in camelCase too (dictionary keys would otherwise stay as they are: "FailedLoginCount").
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DictionaryKeyPolicy = JsonNamingPolicy.CamelCase,
-        // Enum'lar adıyla: "status": { "old": "PendingConnection", "new": "Connectable" } (0 / 1 değil).
+        // Enums by name: "status": { "old": "PendingConnection", "new": "Connectable" } (not 0 / 1).
         Converters = { new JsonStringEnumConverter() }
     };
 
-    // DbContext başına bekleyen değişiklikler (aynı anda birçok istek / DbContext olabilir).
+    // Pending changes per DbContext (many requests / DbContexts can run at once).
     private readonly ConditionalWeakTable<DbContext, List<Pending>> _pending = new();
 
     private sealed record Pending(EntityEntry Entry, AuditAction Action, Dictionary<string, object?> OldValues);
@@ -82,7 +81,7 @@ public sealed class AuditInterceptor(
 
     private void Capture(DbContext? context)
     {
-        // Audit'in kendi kaydı audit'lenmez (sonsuz döngü).
+        // The audit's own rows are not audited (infinite loop).
         if (context is null or AuditDbContext) return;
 
         var pending = new List<Pending>();
@@ -137,7 +136,7 @@ public sealed class AuditInterceptor(
                 p.Action,
                 Describe(p))).ToList();
 
-            // Ayrı scope + ayrı DbContext: dinlediğimiz DbContext'in kaydı bitti, ona dokunmuyoruz.
+            // Separate scope + separate DbContext: the save of the DbContext we listen to is done; we do not touch it.
             using var scope = scopes.CreateScope();
             var audit = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
             audit.Entries.AddRange(entries);

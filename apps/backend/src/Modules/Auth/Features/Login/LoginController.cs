@@ -8,8 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Login;
 
-// POST /auth/login -> e-posta + şifre doğruysa 200 ve token çifti (access + refresh); değilse 401.
-// Art arda 5 yanlış şifrede hesap 15 dk kilitlenir: o sürede doğru şifre de 401 alır.
+// POST /auth/login -> 200 with a token pair (access + refresh) when email + password are correct;
+// otherwise 401. After 5 wrong passwords in a row the account is locked for 15 minutes: during
+// that time even the right password gets 401.
 [ApiController]
 [Route("auth/login")]
 [EnableRateLimiting(AuthRateLimits.Policy)]
@@ -19,9 +20,9 @@ public class LoginController(
     Sessions sessions,
     TimeProvider clock) : ControllerBase
 {
-    // Kullanıcı yokken de bir hash doğrulaması yapmak için. Yoksa "yok" cevabı (hash'siz) çok hızlı,
-    // "şifre yanlış" cevabı (hash'li) yavaş döner; saldırgan süreyi ölçüp hangi e-postaların
-    // kayıtlı olduğunu anlayabilirdi.
+    // Used to run a hash check even when the user does not exist. Otherwise "no such user" (no hash)
+    // answers very fast and "wrong password" (hash) slowly; an attacker could time the responses and
+    // learn which emails are registered.
     private static readonly string DummyHash =
         new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
 
@@ -29,23 +30,25 @@ public class LoginController(
     [ProducesResponseType<TokenResponse>(200)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
-        // Boş/hatalı alanları buraya gelmeden [ApiController] reddetti (bkz. Request attribute'ları).
+        // [ApiController] already rejected empty/invalid fields before this point (see the request attributes).
         var now = clock.GetUtcNow();
         var email = request.Email.Trim().ToLowerInvariant();
 
         var user = await db.Users.FirstOrDefaultAsync(x => x.Email == email, ct);
 
-        // Kullanıcı yoksa da şifre yanlışsa da AYNI cevap: dışarıdan biri
-        // "bu e-posta kayıtlı mı?" sorusunu login ekranıyla öğrenemesin.
+        // The SAME response whether the user does not exist or the password is
+        // wrong: nobody can use the login screen to learn "is this email
+        // registered?".
         if (user is null)
         {
             passwordHasher.VerifyHashedPassword(null!, DummyHash, request.Password);
             return Unauthorized("Invalid email or password.");
         }
 
-        // Kilitliyse şifreye hiç bakma: doğru şifre de kilidi açmaz, yoksa kilidin anlamı kalmaz.
-        // Cevap "kullanıcı yok" ile birebir aynı (aynı mesaj, aynı süre): farklı bir cevap (429 gibi)
-        // "bu e-posta kayıtlı" bilgisini sızdırırdı, çünkü kayıtsız e-posta hiç kilitlenmez.
+        // When locked, do not check the password at all: the right password does not unlock the
+        // account either, otherwise the lock is pointless. The response is identical to "no such
+        // user" (same message, same timing): a different response (such as 429) would leak "this
+        // email is registered", because an unregistered email is never locked.
         if (user.IsLockedOut(now))
         {
             passwordHasher.VerifyHashedPassword(null!, DummyHash, request.Password);

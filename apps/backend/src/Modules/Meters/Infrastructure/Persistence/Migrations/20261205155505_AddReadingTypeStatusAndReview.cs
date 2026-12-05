@@ -123,8 +123,9 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                 maxLength: 30,
                 nullable: true);
 
-            // Elle eklendi: mevcut okumalar için önceki endeks ve tüketimi doldur (artık okuma anında saklanıyor).
-            // Varsayılanlar da elle verildi: eski okumalar Manual / Periodic / Approved.
+            // Added by hand: fill the previous index and consumption for existing readings (they are now stored
+            // when the reading is taken). The defaults were also set by hand: old readings are Manual / Periodic /
+            // Approved.
             migrationBuilder.Sql("""
                 UPDATE meters.meter_readings r
                 SET previous_value = x.prev,

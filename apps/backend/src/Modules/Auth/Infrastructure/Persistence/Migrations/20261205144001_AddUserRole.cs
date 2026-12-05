@@ -17,8 +17,8 @@ namespace Kcetas.Auth.Infrastructure.Persistence.Migrations
                 type: "character varying(20)",
                 maxLength: 20,
                 nullable: false,
-                // Elle değiştirildi ("" yerine): tablodaki mevcut kullanıcılar Staff olsun.
-                // "" kalsaydı EF Core o satırları UserRole enum'una çeviremez, okurken hata verirdi.
+                // Edited by hand (instead of ""): existing users in the table become Staff. With ""
+                // EF Core could not map those rows to the UserRole enum and reading would fail.
                 defaultValue: "Staff");
         }
 

@@ -46,7 +46,7 @@ public class ComplaintsDbContext(DbContextOptions<ComplaintsDbContext> options) 
             entity.HasIndex(x => x.SubscriberId);
             entity.HasIndex(x => new { x.Status, x.DueDate });
 
-            // Aynı faturaya / okumaya aynı anda tek açık itiraz.
+            // At most one open objection per invoice / reading at a time.
             entity.HasIndex(x => x.InvoiceId).IsUnique().HasFilter("invoice_id IS NOT NULL AND status IN ('Open', 'InReview')");
             entity.HasIndex(x => x.ReadingId).IsUnique().HasFilter("reading_id IS NOT NULL AND status IN ('Open', 'InReview')");
         });

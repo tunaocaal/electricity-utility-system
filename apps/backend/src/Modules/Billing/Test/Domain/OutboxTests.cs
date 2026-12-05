@@ -90,7 +90,7 @@ public class OutboxTests
     {
         var invoice = Approved(false);
         var messages = InvoiceOutbox.ForApproval(invoice, Now);
-        messages[0].MarkSent("EA-123", Now);          // GİB gönderildi, ERP bekliyor
+        messages[0].MarkSent("EA-123", Now);          // GİB sent, ERP pending
         invoice.Cancel("İtiraz", Now);
 
         var created = InvoiceOutbox.ForCancellation(invoice, messages, Now);

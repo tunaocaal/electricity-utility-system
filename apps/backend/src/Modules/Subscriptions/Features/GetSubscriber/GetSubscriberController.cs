@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.GetSubscriber;
 
-// GET /subscribers/{id} -> tek abone; yoksa 404.
+// GET /subscribers/{id} -> a single subscriber; 404 if not found.
 [ApiController]
 [Route("subscribers")]
 [Authorize]

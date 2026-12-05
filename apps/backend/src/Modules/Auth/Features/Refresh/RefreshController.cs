@@ -10,8 +10,9 @@ namespace Kcetas.Auth.Features.Refresh;
 
 public sealed record RefreshRequest([Required] string RefreshToken);
 
-// POST /auth/refresh -> geçerli refresh token karşılığında yeni çift. Eski token iptal edilir (rotation).
-// [Authorize] YOK: access token'ın süresi zaten dolmuş olabilir; kimlik kanıtı refresh token'ın kendisi.
+// POST /auth/refresh -> a new pair for a valid refresh token. The old token is revoked (rotation). NO
+// [Authorize]: the access token may already have expired; the proof of identity is the refresh token
+// itself.
 [ApiController]
 [Route("auth/refresh")]
 [EnableRateLimiting(AuthRateLimits.Policy)]
@@ -30,9 +31,9 @@ public class RefreshController(AuthDbContext db, Sessions sessions, TimeProvider
             return Unauthorized("Invalid refresh token.");
         }
 
-        // İptal edilmiş bir token tekrar geldi: ya istemci hata yaptı ya da token çalındı ve
-        // biri (saldırgan ya da asıl kullanıcı) onu zaten kullandı. Hangisi olduğunu bilemeyiz;
-        // güvenli taraf: kullanıcının bütün oturumlarını kapat, herkes yeniden giriş yapsın.
+        // A revoked token came back: either the client made a mistake or the token was stolen
+        // and someone (the attacker or the real user) already used it. We cannot tell which;
+        // the safe choice: end all of the user's sessions so everyone signs in again.
         if (token.IsRevoked)
         {
             await db.RefreshTokens
@@ -57,7 +58,7 @@ public class RefreshController(AuthDbContext db, Sessions sessions, TimeProvider
         token.Revoke(now);
         var response = sessions.Start(user);
 
-        // İptal + yeni token tek kayıtta (tek transaction).
+        // Revoke + new token in one save (one transaction).
         await db.SaveChangesAsync(ct);
 
         return Ok(response);

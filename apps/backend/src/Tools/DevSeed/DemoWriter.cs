@@ -3,14 +3,13 @@ using NpgsqlTypes;
 
 namespace Kcetas.DevSeed;
 
-// Demo verisini binary COPY ile yazar: satır satır INSERT yerine Postgres'in toplu yükleme yolu
-// (milyonlarca satır saniyeler içinde). Hepsi tek transaction: yarıda kalırsa hiçbir şey yazılmaz.
-//
-// Numara / tekil kod kolonları (abone no, sözleşme no, tekil kod, fatura no) COPY'deki kolon listesine
-// KONMUYOR: veritabanı varsayılanı (sequence) her satır için kendisi doldurur.
+// Writes the demo data with binary COPY: Postgres's bulk load path instead of row-by-row INSERTs
+// (millions of rows in seconds). All in one transaction: if it stops halfway nothing is written.
+// || Number / unique code columns (subscriber no, contract no, unique code, invoice no) are NOT in the COPY column
+// list: the database default (sequence) fills them for every row.
 internal static class DemoWriter
 {
-    private static readonly Guid System = Guid.Empty;   // "oluşturan": demo aracı
+    private static readonly Guid System = Guid.Empty;   // "created by": the demo tool
 
     public static async Task<long> WriteAsync(NpgsqlDataSource data, DemoPlan plan)
     {
@@ -76,7 +75,7 @@ internal static class DemoWriter
         total += await Copy(connection, "billing.invoice_readings (invoice_id, reading_id)",
             plan.Invoices, (w, i) => { w.Write(i.Id); w.Write(i.EndReadingId); });
 
-        // Faturalardaki sözleşme no ve tekil kod: sözleşme / nokta COPY ile yazıldıktan sonra veritabanının verdiği değerlerle doldur.
+        // Contract no and unique code on the invoices: filled with the database-assigned values after contracts / points are written with COPY.
         await Exec(connection, """
             UPDATE billing.invoices i
             SET subscription_number = s.number, unique_code = p.unique_code
@@ -86,7 +85,7 @@ internal static class DemoWriter
 
         await tx.CommitAsync();
 
-        // Planlayıcı istatistikleri: yeni yüklenen milyonlarca satırdan sonra sorgu planları doğru seçilsin.
+        // Planner statistics: so query plans are chosen correctly after millions of freshly loaded rows.
         await Exec(connection, "ANALYZE");
 
         return total;

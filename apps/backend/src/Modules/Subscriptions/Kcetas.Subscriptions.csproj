@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Başka modüllere SADECE Contracts üzerinden bağlanılır. -->
+    <!-- Other modules are referenced ONLY through their Contracts. -->
     <ProjectReference Include="..\Auth\Contracts\Kcetas.Auth.Contracts.csproj" />
     <ProjectReference Include="..\Locations\Contracts\Kcetas.Locations.Contracts.csproj" />
     <ProjectReference Include="..\Meters\Contracts\Kcetas.Meters.Contracts.csproj" />

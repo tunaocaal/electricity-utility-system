@@ -1,16 +1,17 @@
 namespace Kcetas.Subscriptions.Contracts;
 
-// Diğer modüllerin tüketim noktaları hakkında sorduğu soru (iş emirleri: "nokta var mı, kapalı mı?").
+// The question other modules ask about consumption points (work orders: "does the point exist, is it closed?").
 public interface IConsumptionPoints
 {
-    // Yoksa null.
+    // null if not found.
     Task<ConsumptionPointInfo?> FindAsync(Guid consumptionPointId, CancellationToken ct);
 }
 
-// Dışarıya verilen özet. Durum enum'u Subscriptions'ın iç meselesi; dışarıya sadece gereken bilgi.
-// OpenSubscriptionId / OpenSubscriptionStatus: noktadaki açık (feshedilmemiş) sözleşme; yoksa null.
+// The exposed summary. The status enum is Subscriptions' internal business; only the needed
+// information goes out. OpenSubscriptionId / OpenSubscriptionStatus: the open (not terminated)
+// contract at the point; null if none.
 public sealed record ConsumptionPointInfo(
     Guid Id, string UniqueCode, int DistrictId, string Address, bool IsClosed,
     Guid? OpenSubscriptionId = null, string? OpenSubscriptionStatus = null,
-    // SAH-07: açık sözleşmenin abonesinin kesme koruması ("None" / "ManualApproval" / "Blocked").
+    // SAH-07: disconnection protection of the open contract's subscriber ("None" / "ManualApproval" / "Blocked").
     string? SubscriberProtection = null);

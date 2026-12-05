@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Kcetas.Subscriptions.Features.ListSubscriptions;
 
 // GET /subscriptions?subscriberId=...&consumptionPointId=...&status=Active&page=1&pageSize=20
-// Bir abonenin tüm sözleşmeleri ya da bir noktanın sözleşme geçmişi buradan.
+// All contracts of a subscriber or the contract history of a point come from here.
 [ApiController]
 [Route("subscriptions")]
 [Authorize]

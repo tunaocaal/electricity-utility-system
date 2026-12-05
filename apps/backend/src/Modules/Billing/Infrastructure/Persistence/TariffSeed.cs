@@ -3,8 +3,9 @@ using Kcetas.Subscriptions.Contracts;
 
 namespace Kcetas.Billing.Infrastructure.Persistence;
 
-// Başlangıç tarifeleri (2026-01-01'den geçerli). SİMÜLASYON değerleri, gerçek EPDK tarifesi değil.
-// Id'ler sabit: HasData her derlemede aynı veriyi görmeli, yoksa her seferinde yeni migration üretir.
+// Initial tariffs (valid from 2026-01-01). SIMULATION values, not a real EPDK tariff. The Ids are
+// fixed: HasData must see the same data on every build, otherwise it generates a new migration each
+// time.
 public static class TariffSeed
 {
     private static readonly DateOnly From = new(2026, 1, 1);
@@ -12,7 +13,7 @@ public static class TariffSeed
 
     public static readonly TariffRate[] All =
     [
-        //               grup                          enerji  dağıtım  tüketim v.  KDV
+        // group                         energy  distrib. cons. tax  VAT
         Rate(ConsumerGroup.Residential,  "0193a000-0000-7000-8000-000000000001", 1.8000m, 0.9500m, 0.01m, 0.20m),
         Rate(ConsumerGroup.Commercial,   "0193a000-0000-7000-8000-000000000002", 2.6000m, 1.1000m, 0.05m, 0.20m),
         Rate(ConsumerGroup.Industrial,   "0193a000-0000-7000-8000-000000000003", 2.3000m, 0.8000m, 0.05m, 0.20m),

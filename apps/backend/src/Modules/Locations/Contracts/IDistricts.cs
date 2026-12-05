@@ -1,13 +1,14 @@
 namespace Kcetas.Locations.Contracts;
 
-// Locations modülünün diğer modüllere açtığı soru: "bu ilçe var mı, neyin nesi?"
-// Diğer modüller locations şemasını hiç sorgulamaz; Locations'a bu arayüzle sorar.
-// Uygulaması Locations içinde (Integration/Districts.cs), kaydı LocationsModule'de.
+// The question the Locations module answers for other modules: "does this district
+// exist, and what is it?" Other modules never query the locations schema; they ask
+// Locations through this interface. The implementation is in Locations
+// (Integration/Districts.cs), registered in LocationsModule.
 public interface IDistricts
 {
-    // İlçe yoksa null.
+    // null if there is no such district.
     Task<DistrictInfo?> FindAsync(int districtId, CancellationToken ct);
 }
 
-// Dışarıya verilen bilgi: entity (District) değil, sadece gerekenler.
+// What is exposed: not the entity (District), only what is needed.
 public sealed record DistrictInfo(int Id, int ProvinceId, string Name);

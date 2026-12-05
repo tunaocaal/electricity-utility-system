@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.CreateSubscriber;
 
-// POST /subscribers -> yeni abone (bireysel ya da kurumsal). Aynı TCKN/VKN varsa 409.
+// POST /subscribers -> a new subscriber (individual or corporate). 409 if the same national id / tax number exists.
 [ApiController]
 [Route("subscribers")]
 [Authorize]
@@ -22,8 +22,8 @@ public class CreateSubscriberController(SubscriptionsDbContext db, DataMode data
             return Unauthorized();
         }
 
-        // GUV-REQ-03: demo ortamında gerçek kişisel veri girilmesin. Kişinin TCKN'sinin gerçek olup olmadığını
-        // sistem bilemez; bu yüzden giren kişiden açık onay istenir ve kayıt "sentetik" diye işaretlenir.
+        // GUV-REQ-03: no real personal data in the demo environment. The system cannot know whether a national
+        // id is real, so it asks the person for an explicit confirmation and marks the record as "synthetic".
         if (dataMode.IsDemo && !request.SyntheticDataConfirmed)
         {
             ModelState.AddModelError(nameof(request.SyntheticDataConfirmed),

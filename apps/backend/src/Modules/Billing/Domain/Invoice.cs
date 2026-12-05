@@ -1,14 +1,13 @@
 namespace Kcetas.Billing.Domain;
 
-// Fatura durumları (gereksinim 3.1). Entegrasyon durumları (entegrasyonda, gönderildi, hatalı)
-// outbox aşamasında eklenecek.
-// GİB'e (e-Fatura / e-Arşiv) gönderim durumu. Fatura onaylanınca kuyruğa girer (gereksinim 6.2).
+// Submission status to GİB (e-Invoice / e-Archive). An invoice is queued when it is approved
+// (requirement 6.2).
 public enum InvoiceIntegrationStatus
 {
-    NotQueued,  // onaylanmadı, gönderilecek bir şey yok
-    Pending,    // outbox'ta bekliyor / tekrar denenecek ("entegrasyonda")
-    Sent,       // GİB kabul etti ("gönderildi"): artık doğrudan değiştirilemez
-    Failed      // denemeler bitti / kalıcı hata: manuel müdahale ("hatalı")
+    NotQueued,  // not approved, nothing to send
+    Pending,    // waiting in the outbox / will be retried ("in integration")
+    Sent,       // accepted by GİB ("sent"): can no longer be changed directly
+    Failed      // attempts exhausted / permanent error: manual intervention ("failed")
 }
 
 public enum PaymentStatus
@@ -20,25 +19,25 @@ public enum PaymentStatus
 
 public enum InvoiceStatus
 {
-    Calculated,  // hesaplandı, onay bekliyor (henüz geçerli bir borç değil)
-    Approved,    // onaylandı: borç oluştu, okumalar "faturaya aktarıldı"
-    Cancelled    // iptal (hatalı okuma / itiraz)
+    Calculated,  // calculated, waiting for approval (not a valid debt yet)
+    Approved,    // approved: the debt exists, readings are "billed"
+    Cancelled    // cancelled (wrong reading / objection)
 }
 
-// Fatura: bir sözleşmenin bir dönemdeki tüketiminin bedeli.
-// Dönem okumalarla tanımlanır: (PeriodStartAt, PeriodEndAt] aralığındaki onaylı okumaların tüketimi.
+// Invoice: the charge for a contract's consumption in one period. The period is defined by readings:
+// the consumption of approved readings in (PeriodStartAt, PeriodEndAt].
 public sealed class Invoice
 {
     public const int CancellationReasonMaxLength = 500;
 
     public Guid Id { get; private set; }
 
-    // "KC2026" + 7 hane sıra (KC20260000001). Sequence'ten; kaydedilince dolar (gereksinim 6.1.1).
+    // "KC2026" + a 7-digit sequence (KC20260000001). From a sequence; filled on save (requirement 6.1.1).
     public string Number { get; private set; } = null!;
 
     public InvoiceStatus Status { get; private set; }
 
-    // Diğer modüllerin kayıtları (FK yok, Id + o anki değer).
+    // Records of other modules (no FK, Id + the value at that moment).
     public Guid SubscriptionId { get; private set; }
     public long SubscriptionNumber { get; private set; }
     public Guid SubscriberId { get; private set; }
@@ -47,13 +46,13 @@ public sealed class Invoice
     public Guid ConsumptionPointId { get; private set; }
     public string UniqueCode { get; private set; } = "";
 
-    // Dönem: başlangıç okumasının anı (hariç) ile son okumanın anı (dahil).
+    // Period: from the moment of the start reading (exclusive) to the moment of the last reading (inclusive).
     public DateTimeOffset PeriodStartAt { get; private set; }
     public DateTimeOffset PeriodEndAt { get; private set; }
 
     public decimal ConsumptionKwh { get; private set; }
 
-    // Kullanılan tarife (fiyat değişse de bu fatura bu satıra bağlı kalır).
+    // The tariff used (even if prices change, this invoice stays linked to this row).
     public Guid TariffRateId { get; private set; }
 
     public decimal Subtotal { get; private set; }
@@ -72,20 +71,20 @@ public sealed class Invoice
 
     public InvoiceIntegrationStatus IntegrationStatus { get; private set; }
 
-    // GİB'in verdiği belge referansı (ETTN benzeri); gönderildiyse dolu.
+    // The document reference returned by GİB (like an ETTN); set once sent.
     public string? GibReference { get; private set; }
 
-    // Tahsilat.
+    // Collections.
     public decimal PaidAmount { get; private set; }
     public PaymentStatus PaymentStatus { get; private set; }
     public DateTimeOffset? LastPaymentAt { get; private set; }
 
-    // Son ödeme tarihi geçince gönderilen kesme uyarısının anı (5.3: bekleme süresi buradan başlar).
+    // When the disconnection warning was sent after the due date (5.3: the waiting period starts here).
     public DateTimeOffset? DisconnectionWarningSentAt { get; private set; }
 
     public decimal Remaining => Total - PaidAmount;
 
-    // Onaylı, tamamı ödenmemiş ve son ödeme tarihi geçmiş.
+    // Approved, not fully paid and past the due date.
     public bool IsOverdue(DateOnly today) => Status == InvoiceStatus.Approved && PaymentStatus != PaymentStatus.Paid && DueDate < today;
 
     private readonly List<Payment> _payments = [];
@@ -94,7 +93,7 @@ public sealed class Invoice
     private readonly List<InvoiceLine> _lines = [];
     public IReadOnlyList<InvoiceLine> Lines => _lines;
 
-    // Faturaya giren okumalar (Meters modülündeki Id'ler).
+    // Readings included in the invoice (Ids in the Meters module).
     private readonly List<InvoiceReading> _readings = [];
     public IReadOnlyList<InvoiceReading> Readings => _readings;
 
@@ -170,7 +169,7 @@ public sealed class Invoice
         IntegrationStatus = InvoiceIntegrationStatus.Pending;
     }
 
-    // Outbox işçisi GİB sonucunu işler (aynı DbContext, aynı transaction).
+    // The outbox worker processes the GİB result (same DbContext, same transaction).
     public void MarkSentToGib(string reference)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reference);
@@ -180,13 +179,13 @@ public sealed class Invoice
 
     public void MarkGibFailed() => IntegrationStatus = InvoiceIntegrationStatus.Failed;
 
-    // Manuel müdahale sonrası tekrar kuyruğa.
+    // Back to the queue after manual intervention.
     public void MarkGibPendingAgain()
     {
         if (IntegrationStatus == InvoiceIntegrationStatus.Failed) IntegrationStatus = InvoiceIntegrationStatus.Pending;
     }
 
-    // Tahsilat (kısmi olabilir). Fazla ödeme kabul edilmez: tutar en fazla kalan borç.
+    // A payment (can be partial). Overpayment is not accepted: the amount is at most the remaining debt.
     public Payment RecordPayment(decimal amount, PaymentChannel channel, string reference, DateTimeOffset paidAt, Guid? userId, DateTimeOffset now)
     {
         if (Status != InvoiceStatus.Approved)
@@ -209,7 +208,7 @@ public sealed class Invoice
 
     public void MarkDisconnectionWarningSent(DateTimeOffset now) => DisconnectionWarningSentAt ??= now;
 
-    // Dönüş: iptalden önce onaylı mıydı (okumaların "faturaya aktarıldı" işareti geri alınmalı mı).
+    // Returns: was it approved before cancellation (should the readings' "billed" mark be undone).
     public bool Cancel(string reason, DateTimeOffset now)
     {
         if (Status == InvoiceStatus.Cancelled)
@@ -223,7 +222,7 @@ public sealed class Invoice
 
         var wasApproved = Status == InvoiceStatus.Approved;
 
-        // Ödeme alınmış fatura iptal edilemez (önce iade / mahsup gerekir; o akış yok).
+        // An invoice with payments cannot be cancelled (it needs a refund / offset first; that flow does not exist).
         if (PaidAmount > 0)
         {
             throw new InvalidOperationException("A paid invoice cannot be cancelled.");
@@ -237,12 +236,12 @@ public sealed class Invoice
     }
 }
 
-// Faturanın kime/nereye kesildiği (Subscriptions'tan alınan, o anki bilgi).
+// Who/where the invoice is issued to (taken from Subscriptions, as of that moment).
 public sealed record InvoiceSubject(
     Guid SubscriptionId, long SubscriptionNumber, Guid SubscriberId, string SubscriberName,
     Guid ConsumptionPointId, string UniqueCode, bool SubscriberIsCorporate = false);
 
-// Fatura kalemi (FAT-REQ-02: kalemler ayrı satırlarda).
+// Invoice line (FAT-REQ-02: items on separate lines).
 public sealed class InvoiceLine
 {
     public Guid Id { get; private set; }
@@ -250,8 +249,8 @@ public sealed class InvoiceLine
     public int Order { get; private set; }
     public InvoiceLineType Type { get; private set; }
     public string Description { get; private set; } = "";
-    public decimal Quantity { get; private set; }      // kWh ya da vergi matrahı (TL)
-    public decimal UnitPrice { get; private set; }     // TL/kWh ya da oran
+    public decimal Quantity { get; private set; }      // kWh or tax base (TRY)
+    public decimal UnitPrice { get; private set; }     // TRY/kWh or rate
     public decimal Amount { get; private set; }
 
     private InvoiceLine() { }
@@ -269,7 +268,7 @@ public sealed class InvoiceLine
     }
 }
 
-// Faturaya giren okuma.
+// A reading included in the invoice.
 public sealed class InvoiceReading
 {
     public Guid InvoiceId { get; private set; }

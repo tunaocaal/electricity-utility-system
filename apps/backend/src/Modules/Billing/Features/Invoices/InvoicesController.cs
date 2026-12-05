@@ -11,10 +11,10 @@ namespace Kcetas.Billing.Features.Invoices;
 
 public sealed record CancelInvoiceRequest([Required, MaxLength(Invoice.CancellationReasonMaxLength)] string Reason);
 
-//   GET  /invoices?subscriptionId=&status=&page=&pageSize=
+// GET  /invoices?subscriptionId=&status=&page=&pageSize=
 //   GET  /invoices/{id}
-//   POST /invoices/{id}/approve            (Admin, faturalama uzmanı)  -> onay; okumalar "faturaya aktarıldı"
-//   POST /invoices/{id}/cancel  {reason}   (Admin, faturalama uzmanı)  -> iptal; okumalar yeniden faturalanabilir
+//   POST /invoices/{id}/approve            (Admin, billing specialist)  -> approve; readings become "billed"
+//   POST /invoices/{id}/cancel  {reason}   (Admin, billing specialist)  -> cancel; readings can be billed again
 [ApiController]
 [Route("invoices")]
 [Authorize]
@@ -29,8 +29,9 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
         [FromQuery] InvoiceStatus? status,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, MaxPageSize)] int pageSize = 20,
-        // Keyset sayfalama: bir önceki cevabın NextCursor'ı. Verilirse "page" yok sayılır.
-        // OFFSET'in aksine derin sayfalarda da hızlı: veritabanı atlanan satırları okumaz, index'ten devam eder.
+        // Keyset pagination: the NextCursor of the previous response. When given, "page" is ignored. Unlike
+        // OFFSET it stays fast on deep pages: the database does not read the skipped rows, it continues from the
+        // index.
         [FromQuery] Guid? after = null,
         CancellationToken ct = default)
     {
@@ -41,7 +42,7 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
 
         var total = await query.CountAsync(ct);
 
-        // Sıra: Id (Guid v7 = oluşturulma zamanına göre artan) yeniden eskiye. Benzersiz olduğu için sayfalar karışmaz.
+        // Order: Id (Guid v7 = increasing by creation time), newest first. It is unique, so pages do not overlap.
         var ordered = query.OrderByDescending(x => x.Id);
         var paged = after is { } cursor
             ? ordered.Where(x => x.Id.CompareTo(cursor) < 0).Take(pageSize)
@@ -81,15 +82,15 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
             return Conflict($"Only a calculated invoice can be approved (status: {invoice.Status}).");
         }
 
-        // Sıra bilerek böyle: önce okumaları işaretle (Meters, idempotent), sonra faturayı onayla.
-        // Fatura kaydı patlarsa tekrar "onayla" demek güvenli: işaretleme aynı fatura için tekrar edilebilir.
+        // The order is deliberate: mark the readings first (Meters, idempotent), then approve the invoice. If
+        // saving the invoice fails, approving again is safe: marking can be repeated for the same invoice.
         await meterReadings.MarkBilledAsync(invoice.Id, invoice.Readings.Select(r => r.ReadingId).ToList(), ct);
 
         var now = clock.GetUtcNow();
         invoice.Approve(userId, now);
 
-        // Outbox (FAT-REQ-03): GİB + ERP gönderim istekleri faturanın onayıyla AYNI SaveChanges'te, yani
-        // aynı transaction'da yazılır. Gönderimi arka plan işçisi yapar.
+        // Outbox (FAT-REQ-03): the GİB + ERP send requests are written in the SAME SaveChanges as the
+        // approval, i.e. the same transaction. The background worker sends them.
         db.Outbox.AddRange(InvoiceOutbox.ForApproval(invoice, now));
 
         await db.SaveChangesAsync(ct);
@@ -109,7 +110,7 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
             return Conflict("The invoice is already cancelled.");
         }
 
-        // Önce okumaların işaretini kaldır (sadece BU faturaya işaretli olanlar; idempotent), sonra iptal et.
+        // Unmark the readings first (only those marked for THIS invoice; idempotent), then cancel.
         await meterReadings.UnmarkBilledAsync(invoice.Id, ct);
 
         if (invoice.PaidAmount > 0)
@@ -120,14 +121,14 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
         var now = clock.GetUtcNow();
         invoice.Cancel(request.Reason, now);
 
-        // Faturaya eklenmiş hizmet bedelleri yeniden faturalanabilir olsun (aynı transaction).
+        // Service charges added to the invoice become billable again (same transaction).
         foreach (var charge in await db.ServiceCharges.Where(x => x.BilledInvoiceId == invoice.Id).ToListAsync(ct))
         {
             charge.Unbill(invoice.Id);
         }
 
-        // FAT-REQ-04: gönderilmiş belge değiştirilemez; karşı tarafa iptal bildirimi kuyruğa girer.
-        // Henüz gönderilmemiş mesajlar atlanır. Fatura iptaliyle aynı transaction.
+        // FAT-REQ-04: a sent document cannot be changed; a cancellation notice is queued for the
+        // other side. Messages not yet sent are skipped. Same transaction as the cancellation.
         var messages = await db.Outbox.Where(x => x.InvoiceId == invoice.Id).ToListAsync(ct);
         db.Outbox.AddRange(InvoiceOutbox.ForCancellation(invoice, messages, now));
 

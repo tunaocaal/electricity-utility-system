@@ -28,7 +28,7 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.Property(x => x.Model).HasColumnName("model").HasMaxLength(Meter.ModelMaxLength);
             entity.Property(x => x.ManufactureYear).HasColumnName("manufacture_year");
             entity.Property(x => x.Phase).HasColumnName("phase").HasConversion<string>().HasMaxLength(20);
-            // decimal için hassasiyet: toplam 10 basamak, 4'ü virgülden sonra (örn. 120.0000).
+            // Decimal precision: 10 digits in total, 4 after the decimal point (e.g. 120.0000).
             entity.Property(x => x.Multiplier).HasColumnName("multiplier").HasPrecision(10, 4);
             entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
@@ -39,12 +39,12 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
 
             entity.HasIndex(x => x.SerialNumber).IsUnique();
 
-            // Listeyi duruma göre filtreleyeceğiz (?status=InStock).
+            // The list is filtered by status (?status=InStock).
             entity.HasIndex(x => x.Status);
 
-            // Bir tüketim noktasında aynı anda en fazla BİR takılı sayaç. Kısmi (filtered) unique index:
-            // sadece consumption_point_id dolu satırlara bakar. Aynı anda gelen iki "tak" isteğinden
-            // ikisi de kod kontrolünü geçse bile veritabanı ikincisini reddeder.
+            // At most ONE installed meter per consumption point at a time. Partial (filtered) unique
+            // index: only looks at rows with consumption_point_id set. Even if two simultaneous
+            // "install" requests both pass the code check, the database rejects the second.
             entity.HasIndex(x => x.ConsumptionPointId)
                 .IsUnique()
                 .HasFilter("consumption_point_id IS NOT NULL");
@@ -55,7 +55,7 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.ToTable("meter_readings", table =>
             {
                 table.HasCheckConstraint("ck_meter_readings_value_not_negative", "value >= 0");
-                // Ya endeks vardır ya da okunamama nedeni; ikisi birden / hiçbiri olmaz.
+                // Either an index or an unreadable reason; never both / neither.
                 table.HasCheckConstraint("ck_meter_readings_value_or_reason", "(value IS NULL) = (unreadable_reason IS NOT NULL)");
             });
 
@@ -64,14 +64,14 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.MeterId).HasColumnName("meter_id");
             entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
-            // 8 tam + 3 ondalık hane (99.999.999,999 kWh'ye kadar).
+            // 8 integer + 3 decimal digits (up to 99,999,999.999 kWh).
             entity.Property(x => x.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Source).HasColumnName("source").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Value).HasColumnName("value").HasPrecision(11, 3);
             entity.Property(x => x.UnreadableReason).HasColumnName("unreadable_reason").HasConversion<string>().HasMaxLength(30);
             entity.Property(x => x.PreviousValue).HasColumnName("previous_value").HasPrecision(11, 3);
-            // Tüketim = fark * çarpan; çarpan 10.000'e kadar olabildiği için daha geniş.
+            // Consumption = difference * multiplier; wider because the multiplier can be up to 10,000.
             entity.Property(x => x.Consumption).HasColumnName("consumption").HasPrecision(16, 3);
             entity.Property(x => x.IsAnomaly).HasColumnName("is_anomaly");
             entity.Property(x => x.AnomalyReason).HasColumnName("anomaly_reason").HasMaxLength(300);
@@ -86,29 +86,30 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.Property(x => x.ReadByUserId).HasColumnName("read_by_user_id");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
 
-            // Aynı modül: okumalar sayaca gerçek yabancı anahtarla bağlı.
+            // Same module: readings are linked to the meter with a real foreign key.
             entity.HasOne<Meter>().WithMany().HasForeignKey(x => x.MeterId).OnDelete(DeleteBehavior.Restrict);
 
-            // "Bu sayacın son okuması" sorgusu (meter_id = ? ORDER BY read_at DESC LIMIT 1) bu index'le hızlı.
-            // Unique: aynı sayaç aynı anda iki kez okunmuş olamaz.
+            // The "latest reading of this meter" query (meter_id = ? ORDER BY read_at DESC LIMIT 1) is fast
+            // with this index. Unique: the same meter cannot be read twice at the same moment.
             entity.HasIndex(x => new { x.MeterId, x.ReadAt }).IsUnique();
 
-            // Faturalama "şu noktanın şu dönemdeki okumaları"nı soracak.
+            // Billing will ask for "the readings of this point in this period".
             entity.HasIndex(x => new { x.ConsumptionPointId, x.ReadAt });
 
-            // Hesaplanan değer, kolonu yok.
+            // Computed value, no column.
             entity.Ignore(x => x.IsValidBase);
 
             entity.HasIndex(x => x.BilledInvoiceId).HasFilter("billed_invoice_id IS NOT NULL");
 
-            // Saha cihazının verdiği Id benzersiz: senkronizasyon tekrarı yeni okuma açmasın.
+            // The Id given by the field device is unique: a sync retry must not create a new reading.
             entity.HasIndex(x => x.ClientId).IsUnique().HasFilter("client_id IS NOT NULL");
 
-            // "Bu iş emri zaten işlendi mi?" sorusu için.
+            // For the question "was this work order already applied?".
             entity.HasIndex(x => x.WorkOrderId).HasFilter("work_order_id IS NOT NULL");
 
-            // Bir sayaçta aynı anda en fazla bir "doğrulama bekliyor" okuma: o çözülmeden yenisi
-            // alınmaz (yoksa yeni okumanın "önceki"si sonradan reddedilip geçersiz kalabilirdi).
+            // At most one "pending review" reading per meter at a time: no new reading until it
+            // is resolved (otherwise the new reading's "previous" could be rejected later and
+            // become invalid).
             entity.HasIndex(x => x.MeterId)
                 .IsUnique()
                 .HasFilter("status = 'PendingReview'")

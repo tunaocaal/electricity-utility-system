@@ -2,8 +2,8 @@ using Kcetas.Subscriptions.Domain;
 
 namespace Kcetas.Subscriptions.Features;
 
-// API'den dışarı çıkan abone. Türe göre bazı alanlar null (bireyselde CompanyName/TaxNumber...).
-// IsMasked = true ise kimlik/iletişim alanları maskeli (çağıranın kişisel veri yetkisi yok).
+// The subscriber as it leaves the API. Some fields are null depending on the type (CompanyName/TaxNumber for individuals...).
+// IsMasked = true: identity/contact fields are masked (the caller has no personal data rights).
 public sealed record SubscriberResponse(
     Guid Id,
     long Number,
@@ -26,7 +26,7 @@ public sealed record SubscriberResponse(
     DateTimeOffset CreatedAt,
     Guid CreatedByUserId)
 {
-    // canViewPersonalData: User.CanViewPersonalData() (Auth.Contracts). Karar Auth'ta, uygulama burada.
+    // canViewPersonalData: User.CanViewPersonalData() (Auth.Contracts). The decision is in Auth, it is applied here.
     public static SubscriberResponse From(Subscriber s, bool canViewPersonalData)
     {
         var mask = !canViewPersonalData;
@@ -35,14 +35,15 @@ public sealed record SubscriberResponse(
             s.Id, s.Number, s.Type, s.DisplayName, s.FirstName, s.LastName,
             mask ? PersonalDataMask.Id(s.NationalId) : s.NationalId,
             s.CompanyName,
-            // VKN bir şirketin vergi numarası; tüzel kişide kişisel veri sayılmaz ama tutarlılık için o da maskeli.
+            // A tax number belongs to a company; for a legal entity it is not personal data, but it is masked too for consistency.
             mask ? PersonalDataMask.Id(s.TaxNumber) : s.TaxNumber,
             mask ? PersonalDataMask.Phone(s.Phone) : s.Phone,
             mask ? PersonalDataMask.Email(s.Email) : s.Email,
             mask ? PersonalDataMask.Text(s.MailingAddress) : s.MailingAddress,
             s.SmsConsent, s.EmailConsent, mask, s.IsSynthetic, s.Protection,
-            // Koruma gerekçesi sağlık bilgisi içerebilir (KVKK'da özel nitelikli veri): yetkisi olmayana gizli.
-            // Koruma DÜZEYİ ise görünür kalır; saha / faturalama kesme kararında bunu bilmeli.
+            // The protection reason may contain health information (special category data under KVKK): hidden
+            // from users without the right. The protection LEVEL stays visible; field / billing staff need it
+            // for disconnection decisions.
             mask ? PersonalDataMask.Text(s.ProtectionReason) : s.ProtectionReason,
             s.CreatedAt, s.CreatedByUserId);
     }

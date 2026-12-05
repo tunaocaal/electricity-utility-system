@@ -1,21 +1,22 @@
 using Kcetas.Subscriptions.Contracts;
 namespace Kcetas.Subscriptions.Domain;
 
-// Tüketim noktasının yaşam döngüsü (gereksinim dokümanı 3.1).
-//   PendingConnection --(bağlantı onayı)--> Connectable --(sözleşme aktif)--> Active
-//   Active --(sözleşme feshedildi)--> Passive --(yeni sözleşme aktif)--> Active
-//   PendingConnection / Connectable / Passive --(kapat)--> Closed (son durum)
+// Lifecycle of a consumption point (requirement document 3.1).
+//   PendingConnection --(connection approved)--> Connectable --(contract active)--> Active
+//   Active --(contract terminated)--> Passive --(new contract active)--> Active
+//   PendingConnection / Connectable / Passive --(close)--> Closed (final state)
 public enum ConsumptionPointStatus
 {
-    PendingConnection,  // bağlantı bekliyor: kayıt var, şebekeye bağlanması onaylanmadı
-    Connectable,        // bağlanabilir: sözleşme yapılabilir
-    Active,             // aktif sözleşmesi var
-    Passive,            // sözleşmesi bitti, yeni sözleşme bekliyor
-    Closed              // kapatıldı (yıkım, birleştirme...): bir daha kullanılmaz
+    PendingConnection,  // pending connection: recorded, connection to the grid not approved yet
+    Connectable,        // connectable: a contract can be made
+    Active,             // has an active contract
+    Passive,            // contract ended, waiting for a new contract
+    Closed              // closed (demolition, merger...): never used again
 }
 
-// Tüketim noktası (tesisat): elektriğin kullanıldığı fiziksel yer, yani bir adres.
-// Sayaç buraya takılır, abonelik sözleşmesi buraya yapılır; kiracı değişse de nokta aynı kalır.
+// Consumption point (installation): the physical place where electricity is used, i.e. an
+// address. The meter is installed here and the subscription contract is made for it; the point
+// stays the same when the tenant changes.
 public sealed class ConsumptionPoint
 {
     public const int UniqueCodeMaxLength = 20;
@@ -27,18 +28,19 @@ public sealed class ConsumptionPoint
 
     public Guid Id { get; private set; }
 
-    // Tekil kod: dağıtım şirketinin her tüketim noktasına verdiği benzersiz kod (PYS kaydı, entegrasyonlar).
-    // Dışarıdan gelirse o kaydedilir; gelmezse veritabanı bir sequence'ten üretir (Create'te null kalır,
-    // kaydedilince dolar). Bir kez verildikten sonra DEĞİŞMEZ: bunu değiştiren bir metot yok.
+    // Unique code: the code the distribution company gives every consumption point (PYS record,
+    // integrations). If it comes from outside it is stored; otherwise the database generates it from a
+    // sequence (null in Create, filled on save). It NEVER changes once assigned: there is no method that
+    // changes it.
     public string UniqueCode { get; private set; } = null!;
 
     public ConsumptionPointStatus Status { get; private set; }
 
-    // Bağlantının onaylandığı an: bu noktadaki sözleşmeler bu tarihten önce başlayamaz (ABN-07).
+    // When the connection was approved: contracts at this point cannot start before this date (ABN-07).
     public DateTimeOffset? ConnectionApprovedAt { get; private set; }
 
-    // Locations modülündeki ilçe. Başka modül olduğu için yabancı anahtar yok;
-    // oluştururken IDistricts ile varlığı kontrol ediliyor.
+    // The district in the Locations module. Another module, so no foreign key;
+    // its existence is checked with IDistricts on creation.
     public int DistrictId { get; private set; }
 
     public string Neighborhood { get; private set; } = "";
@@ -46,11 +48,11 @@ public sealed class ConsumptionPoint
     public string? UnitNo { get; private set; }
     public string AddressLine { get; private set; } = "";
 
-    // Saha planlama/rota için; isteğe bağlı ama ikisi birlikte verilir.
+    // For field planning/routing; optional, but both are given together.
     public decimal? Latitude { get; private set; }
     public decimal? Longitude { get; private set; }
 
-    // Sözleşme gücü (kW): bu noktanın şebekeden çekebileceği en yüksek güç.
+    // Contract power (kW): the maximum power this point can draw from the grid.
     public decimal ConnectionPowerKw { get; private set; }
 
     public ConsumerGroup ConsumerGroup { get; private set; }
@@ -123,36 +125,36 @@ public sealed class ConsumptionPoint
         };
     }
 
-    // Yeni bir sözleşme yapılabilir mi? (Active'de zaten sözleşme var, Closed kapalı.)
+    // Can a new contract be made? (Active already has a contract, Closed is closed.)
     public bool CanStartSubscription => Status is ConsumptionPointStatus.Connectable or ConsumptionPointStatus.Passive;
 
-    // Bağlantı onaylandı (saha keşfi / teknik uygunluk).
+    // Connection approved (site survey / technical suitability).
     public void ApproveConnection(DateTimeOffset now)
     {
         Transition(ConsumptionPointStatus.Connectable, ConsumptionPointStatus.PendingConnection);
         ConnectionApprovedAt = now;
     }
 
-    // Sözleşme aktif oldu. Sadece Subscription akışı çağırır.
+    // The contract became active. Only the subscription flow calls this.
     public void Activate()
     {
         Transition(ConsumptionPointStatus.Active, ConsumptionPointStatus.Connectable, ConsumptionPointStatus.Passive);
     }
 
-    // Sözleşme feshedildi.
+    // The contract was terminated.
     public void Deactivate()
     {
         Transition(ConsumptionPointStatus.Passive, ConsumptionPointStatus.Active);
     }
 
-    // Aktif sözleşmesi olan nokta kapatılamaz (önce fesih).
+    // A point with an active contract cannot be closed (terminate first).
     public void Close()
     {
         Transition(ConsumptionPointStatus.Closed,
             ConsumptionPointStatus.PendingConnection, ConsumptionPointStatus.Connectable, ConsumptionPointStatus.Passive);
     }
 
-    // Durum makinesi tek yerde: "to"ya sadece "from" listesindeki durumlardan geçilebilir.
+    // The state machine in one place: "to" can only be reached from the states in the "from" list.
     private void Transition(ConsumptionPointStatus to, params ConsumptionPointStatus[] from)
     {
         if (!from.Contains(Status))

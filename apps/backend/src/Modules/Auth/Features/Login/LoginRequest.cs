@@ -3,8 +3,8 @@ using Kcetas.Auth.Domain;
 
 namespace Kcetas.Auth.Features.Login;
 
-// POST /auth/login isteğinin gövdesi.
-// Girişte şifre uzunluğu kontrol EDİLMEZ: kural sonradan değişirse eski şifreler kilitlenmesin.
+// Body of the POST /auth/login request. Password length is NOT checked at sign-in: if the rule
+// changes later, old passwords must not be locked out.
 public sealed record LoginRequest(
     [Required, MaxLength(User.EmailMaxLength)]
     string Email,

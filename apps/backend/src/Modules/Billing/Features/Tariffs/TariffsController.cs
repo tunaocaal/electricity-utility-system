@@ -25,9 +25,9 @@ public sealed record TariffResponse(
         t.Id, t.ConsumerGroup, t.ValidFrom, t.EnergyUnitPrice, t.DistributionUnitPrice, t.ConsumptionTaxRate, t.VatRate);
 }
 
-//   GET  /tariffs?consumerGroup=Residential   -> fiyat geçmişi (yeniden eskiye)
-//   POST /tariffs                              -> yeni fiyat, bir tarihten itibaren (Admin, faturalama uzmanı)
-// Mevcut fiyat değiştirilmez: geçmiş faturalar kendi tarifelerine bağlı kalır.
+// GET  /tariffs?consumerGroup=Residential   -> price history (newest first)
+//   POST /tariffs                              -> a new price from a date (Admin, billing specialist)
+// The current price is never modified: past invoices stay linked to their own tariffs.
 [ApiController]
 [Route("tariffs")]
 [Authorize]

@@ -13,7 +13,7 @@ public sealed record ParameterResponse(
 
 public sealed record UpdateParameterRequest(decimal Value);
 
-// GET /parameters: bütün personel görür. PUT /parameters/{key}: sadece Admin. Değişiklik audit log'a düşer.
+// GET /parameters: visible to all staff. PUT /parameters/{key}: Admin only. Changes go to the audit log.
 [ApiController]
 [Route("parameters")]
 [Authorize]

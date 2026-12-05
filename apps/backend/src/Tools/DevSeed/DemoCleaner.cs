@@ -2,7 +2,7 @@ using Npgsql;
 
 namespace Kcetas.DevSeed;
 
-// Demo verisini "[DEMO]" / "DEMO-" işaretlerinden bularak siler (yabancı anahtar sırasıyla, tek transaction).
+// Deletes the demo data by finding the "[DEMO]" / "DEMO-" markers (in foreign key order, one transaction).
 internal static class DemoCleaner
 {
     public static async Task<long> CleanAsync(NpgsqlDataSource data)
@@ -12,7 +12,7 @@ internal static class DemoCleaner
 
         string[] statements =
         [
-            // Kalemler ve fatura-okuma bağları faturayla birlikte silinir (cascade).
+            // Invoice lines and invoice-reading links are deleted with the invoice (cascade).
             """
             DELETE FROM billing.invoices WHERE subscription_id IN (
               SELECT s.id FROM subscriptions.subscriptions s JOIN subscriptions.subscribers b ON b.id = s.subscriber_id

@@ -1,20 +1,20 @@
 namespace Kcetas.WorkOrders.Domain;
 
-// İş emri tipi.
+// Work order type.
 public enum WorkOrderType
 {
-    MeterInstallation,  // sayaç bağlama
-    MeterReplacement,   // sayaç değişimi
-    MeterRemoval,       // sayaç sökme
-    Disconnection,      // borçtan kesme (5.3)
-    Reconnection,       // ödeme sonrası açma (5.3)
-    FinalReading        // fesih sonrası son okuma (ABN-06); tamamlanınca kapanış faturası
+    MeterInstallation,  // meter installation
+    MeterReplacement,   // meter replacement
+    MeterRemoval,       // meter removal
+    Disconnection,      // disconnection for debt (5.3)
+    Reconnection,       // reconnection after payment (5.3)
+    FinalReading        // final reading after termination (ABN-06); the closing invoice on completion
 }
 
-// Durum makinesi (gereksinim 3.1):
-//   Open --(ata)--> Assigned --(sahaya çıktı)--> InProgress --(sonuç)--> Completed
-//                                                          \--(olmadı)--> Failed
-//   Open / Assigned --(iptal)--> Cancelled
+// State machine (requirement 3.1):
+//   Open --(assign)--> Assigned --(went to the field)--> InProgress --(result)--> Completed
+//                                                                    \--(could not)--> Failed
+//   Open / Assigned --(cancel)--> Cancelled
 public enum WorkOrderStatus
 {
     Open,
@@ -33,15 +33,15 @@ public enum WorkOrderPriority
     Urgent
 }
 
-// Değişim / sökme nedeni (gereksinim 5.2.2).
+// Reason for replacement / removal (requirement 5.2.2).
 public enum WorkOrderReason
 {
-    Fault,                // arıza
-    PeriodicReplacement,  // periyodik değişim (muayene süresi doldu)
-    CapacityChange,       // güç/kapasite değişimi
-    Objection,            // tüketici itirazı
-    SealProblem,          // mühür problemi
-    MeterTypeChange,      // sayaç tipi değişimi (örn. akıllı sayaca geçiş)
-    Termination,          // sözleşme feshi / kullanım yeri kapanıyor
+    Fault,                // fault
+    PeriodicReplacement,  // periodic replacement (inspection period expired)
+    CapacityChange,       // power/capacity change
+    Objection,            // consumer objection
+    SealProblem,          // seal problem
+    MeterTypeChange,      // meter type change (e.g. moving to a smart meter)
+    Termination,          // contract termination / the premises are closing
     Other
 }

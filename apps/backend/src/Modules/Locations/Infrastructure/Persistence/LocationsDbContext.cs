@@ -6,7 +6,7 @@ namespace Kcetas.Locations.Infrastructure.Persistence;
 
 public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : DbContext(options)
 {
-    // Modülün tabloları Postgres'te bu şemada durur; başka modüller kendi şemalarını kullanır.
+    // The module's tables live in this Postgres schema; other modules use their own schemas.
     public const string Schema = "locations";
 
     public DbSet<Province> Provinces => Set<Province>();
@@ -24,11 +24,11 @@ public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : 
 
             entity.HasKey(x => x.Id);
 
-            // Id = plaka kodu: değeri biz veririz, veritabanı otomatik üretmez.
+            // Id = plate code: we assign the value, the database does not generate it.
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(Province.NameMaxLength).IsRequired();
 
-            // 81 il sabit veri: migration ile tabloya yazılır.
+            // The 81 provinces are fixed data: written to the table by a migration.
             entity.HasData(ProvinceSeed.All);
         });
 
@@ -38,19 +38,20 @@ public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : 
 
             entity.HasKey(x => x.Id);
 
-            // İlçeler de sabit veri: Id'yi biz veririz (bkz. DistrictSeed), veritabanı üretmez.
+            // Districts are fixed data too: we assign the Id (see DistrictSeed), the database does not generate it.
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.ProvinceId).HasColumnName("province_id");
             entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(District.NameMaxLength).IsRequired();
 
-            // Her ilçe bir ile bağlı. Navigation property olmadan ilişkiyi buradan kuruyoruz:
-            // districts.province_id -> provinces.id (yabancı anahtar).
+            // Every district belongs to a province. Without a navigation property the
+            // relationship is configured here: districts.province_id -> provinces.id (foreign
+            // key).
             entity.HasOne<Province>()
                 .WithMany()
                 .HasForeignKey(x => x.ProvinceId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Aynı ilde aynı adlı iki ilçe olamaz.
+            // No two districts with the same name in the same province.
             entity.HasIndex(x => new { x.ProvinceId, x.Name }).IsUnique();
 
             entity.HasData(DistrictSeed.All);

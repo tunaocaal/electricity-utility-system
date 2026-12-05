@@ -10,7 +10,7 @@ namespace Kcetas.Subscriptions.Features.SubscriberProtection;
 
 public sealed record SetProtectionRequest([Required] DisconnectionProtection? Protection, [Required, MaxLength(300)] string Reason);
 
-// PUT /subscribers/{id}/protection { protection, reason } -> SAH-07 kesme koruması (Admin, sözleşme yetkilisi).
+// PUT /subscribers/{id}/protection { protection, reason } -> SAH-07 disconnection protection (Admin, contract officer).
 [ApiController]
 [Route("subscribers/{id:guid}/protection")]
 [Authorize(Policy = AuthPolicies.ManageSubscriberProtection)]

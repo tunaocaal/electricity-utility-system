@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Kcetas.Billing.Infrastructure.Integration;
 
-// Arka plan işçisi (gereksinim 6.2.1 "worker/cron job"): birkaç saniyede bir bekleyen mesajları gönderir.
+// Background worker (requirement 6.2.1 "worker/cron job"): sends pending messages every few seconds.
 public sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWorker> logger) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
@@ -17,16 +17,16 @@ public sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWork
         {
             try
             {
-                // İşçi uygulama boyunca yaşar; DbContext kısa ömürlü: her turda yeni scope.
+                // The worker lives as long as the application; a DbContext is short-lived: a new scope per round.
                 using var scope = scopes.CreateScope();
                 var dispatcher = scope.ServiceProvider.GetRequiredService<OutboxDispatcher>();
 
-                // Birikmiş iş varsa boşalana kadar devam (her tur en fazla BatchSize).
+                // When work has piled up keep going until it is empty (at most BatchSize per round).
                 while (await dispatcher.DispatchDueAsync(stoppingToken) == OutboxDispatcher.BatchSize) { }
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                // Bir turdaki hata işçiyi öldürmesin (örn. veritabanı geçici kapalı); sonraki turda tekrar.
+                // An error in one round must not kill the worker (e.g. the database is briefly down); try again next round.
                 logger.LogError(e, "Outbox dispatch failed; will retry on the next tick.");
             }
         }

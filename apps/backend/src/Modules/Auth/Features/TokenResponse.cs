@@ -1,8 +1,8 @@
 namespace Kcetas.Auth.Features;
 
-// Login ve refresh'in cevabı.
-// accessToken: her istekte "Authorization: Bearer ..." (15 dk).
-// refreshToken: sadece POST /auth/refresh ve /auth/logout'a gönderilir (7 gün, tek kullanımlık).
+// Response of login and refresh. accessToken: sent on every request as "Authorization: Bearer
+// ..." (15 min). refreshToken: sent only to POST /auth/refresh and /auth/logout (7 days, single
+// use).
 public sealed record TokenResponse(
     string AccessToken,
     DateTimeOffset AccessTokenExpiresAt,

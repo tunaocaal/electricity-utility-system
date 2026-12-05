@@ -1,16 +1,16 @@
 namespace Kcetas.Billing.Contracts;
 
-// Açma-kesme kararları için borç durumu (iş emirleri sorar).
+// Debt status for disconnection/reconnection decisions (work orders ask).
 public interface IDebts
 {
     Task<DebtStatus> GetAsync(Guid subscriptionId, CancellationToken ct);
 
-    // Noktada (hangi sözleşmeden olursa olsun) ödenmemiş onaylı fatura var mı? (4.1.3: nokta kapatılırken)
+    // Is there an unpaid approved invoice at the point (from any contract)? (4.1.3: when closing a point)
     Task<bool> HasUnpaidAtPointAsync(Guid consumptionPointId, CancellationToken ct);
 }
 
-// CanDisconnect (SAH-01): gecikmiş borç var + kesme uyarısı gönderilmiş + bekleme süresi (5 iş günü) dolmuş.
-// Reason: neden kesilemeyeceği (CanDisconnect false ise).
+// CanDisconnect (SAH-01): overdue debt + disconnection warning sent + waiting period (5 business days)
+// passed. Reason: why it cannot be disconnected (when CanDisconnect is false).
 public sealed record DebtStatus(
     decimal OverdueAmount,
     int OverdueInvoiceCount,

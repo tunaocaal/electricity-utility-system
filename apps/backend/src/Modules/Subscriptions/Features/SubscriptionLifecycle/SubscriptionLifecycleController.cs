@@ -7,9 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.SubscriptionLifecycle;
 
-// Sözleşmenin ilerleyen adımları:
-//   POST /subscriptions/{id}/deposit-payment  -> güvence tahsil edildi (AwaitingDeposit -> AwaitingActivation)
-//   POST /subscriptions/{id}/activate         -> aktifleştir (AwaitingActivation -> Active)
+// Next steps of a contract:
+//   POST /subscriptions/{id}/deposit-payment  -> deposit collected (AwaitingDeposit -> AwaitingActivation)
+//   POST /subscriptions/{id}/activate         -> activate (AwaitingActivation -> Active)
 [ApiController]
 [Route("subscriptions/{id:guid}")]
 [Authorize]
@@ -59,8 +59,8 @@ public class SubscriptionLifecycleController(
             return Conflict($"A subscription cannot be activated while it is {subscription.Status}.");
         }
 
-        // ABN-02 + başlangıç endeksi: noktada takılı sayaç ve onun geçerli bir okuması olmalı.
-        // Meters'a soruyoruz (Contracts); sayaç yoksa okuma da yoktur.
+        // ABN-02 + start index: the point must have an installed meter with a valid reading.
+        // We ask Meters (Contracts); no meter means no reading either.
         var startReading = await meterReadings.FindLatestValidAtAsync(subscription.ConsumptionPointId, ct);
 
         if (startReading is null)
@@ -73,7 +73,7 @@ public class SubscriptionLifecycleController(
         subscription.Activate(startReading.MeterId, startReading.ReadingId, startReading.Value, clock.GetUtcNow());
         point.Activate();
 
-        // Sözleşme + nokta tek transaction.
+        // Contract + point in one transaction.
         await db.SaveChangesAsync(ct);
 
         return Ok(await db.SubscriptionResponses().FirstAsync(x => x.Id == id, ct));

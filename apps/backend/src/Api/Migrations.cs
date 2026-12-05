@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
-// `dotnet Api.dll --migrate`: bütün modüllerin migration'larını uygula ve çık (Docker / CI / ilk kurulum).
-// Modül eklenince burası değişmez: DI'da kayıtlı her DbContext bulunur.
+// `dotnet Api.dll --migrate`: apply the migrations of every module and exit (Docker / CI / first setup).
+// Nothing changes here when a module is added: every DbContext registered in DI is found.
 internal static class Migrations
 {
     public const string Flag = "--migrate";
@@ -10,7 +10,7 @@ internal static class Migrations
     {
         using var scope = services.CreateScope();
 
-        // Modül derlemeleri (Kcetas.*) AddXxxModule çağrılarıyla zaten yüklendi.
+        // The module assemblies (Kcetas.*) are already loaded by the AddXxxModule calls.
         var contextTypes = AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => a.GetName().Name?.StartsWith("Kcetas.", StringComparison.Ordinal) == true)
             .SelectMany(a => a.GetTypes())

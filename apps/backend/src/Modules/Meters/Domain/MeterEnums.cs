@@ -1,20 +1,19 @@
 namespace Kcetas.Meters.Domain;
 
-// Sayacın faz tipi. Veritabanında adıyla durur.
+// The meter's phase type. Stored by name in the database.
 public enum MeterPhase
 {
-    SinglePhase,  // tek faz (konut)
-    ThreePhase    // üç faz (iş yeri, sanayi)
+    SinglePhase,  // single phase (residential)
+    ThreePhase    // three phase (business, industry)
 }
 
-// Sayacın yaşam döngüsü. Şimdilik her yeni sayaç depoda başlar; takma/sökme işlemleri
-// tüketim noktaları (Subscriptions) gelince eklenecek.
+// The meter's lifecycle. Every new meter starts in stock.
 public enum MeterStatus
 {
     InStock,         // depoda
-    Installed,       // bir tüketim noktasına takılı
-    PendingReplace,  // değişim bekliyor
-    Removed,         // sökülmüş
-    Faulty,          // arızalı
-    Retired          // hurdaya ayrılmış / iptal
+    Installed,       // installed at a consumption point
+    PendingReplace,  // waiting for replacement
+    Removed,         // removed
+    Faulty,          // faulty
+    Retired          // scrapped / cancelled
 }

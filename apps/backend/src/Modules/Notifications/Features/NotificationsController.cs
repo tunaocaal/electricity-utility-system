@@ -12,7 +12,7 @@ public sealed record NotificationResponse(
     Guid Id, Guid SubscriberId, NotificationKind Kind, NotificationChannel Channel, Guid RelatedId,
     string MaskedRecipient, string Message, string DeliveryResult, DateTimeOffset SentAt);
 
-// GET /notifications?subscriberId=&kind=&relatedId= -> gönderim logu (alıcı maskeli).
+// GET /notifications?subscriberId=&kind=&relatedId= -> delivery log (recipient masked).
 [ApiController]
 [Route("notifications")]
 [Authorize]

@@ -7,15 +7,15 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Kcetas.Meters.Features.Readings;
 
-// Okunduysa:   { "type": "Periodic", "value": 1234.5 }
-// Okunamadıysa: { "unreadableReason": "PremisesLocked", "note": "..." }
+// Read:       { "type": "Periodic", "value": 1234.5 }
+// Unreadable: { "unreadableReason": "PremisesLocked", "note": "..." }
 public sealed record RecordReadingRequest(
     ReadingType Type = ReadingType.Periodic,
     ReadingSource Source = ReadingSource.Manual,
     [Range(0, (double)MeterReading.MaxValue)] decimal? Value = null,
     UnreadableReason? UnreadableReason = null,
     [MaxLength(MeterReading.NoteMaxLength)] string? Note = null,
-    // Saha cihazındaki okuma anı; verilmezse "şimdi".
+    // When it was read on the field device; "now" when omitted.
     DateTimeOffset? ReadAt = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -26,8 +26,9 @@ public sealed record RecordReadingRequest(
         if (UnreadableReason == Domain.UnreadableReason.Other && string.IsNullOrWhiteSpace(Note))
             yield return new("A note is required when the reason is Other.", [nameof(Note)]);
 
-        // Son / kesme / değişim okumaları anomali kontrolünden muaf; serbestçe seçilebilseler herkes
-        // tipi değiştirip onay adımını atlayabilirdi. Bu tipler kendi iş akışlarından (iş emirleri) gelecek.
+        // Final / disconnection / replacement readings skip the anomaly check; if they could be chosen
+        // freely, anyone could change the type and skip the review step. These types come from their own
+        // workflows (work orders).
         if (Type is not (ReadingType.Periodic or ReadingType.Initial))
             yield return new("This reading type can only be recorded by its work order.", [nameof(Type)]);
 
@@ -36,8 +37,8 @@ public sealed record RecordReadingRequest(
     }
 }
 
-// POST /meters/{id}/readings -> takılı sayaçtan okuma. Anomali varsa "doğrulama bekliyor" olur.
-// Kurallar ReadingRecorder'da (toplu senkronizasyon da aynısını kullanır).
+// POST /meters/{id}/readings -> a reading from an installed meter. With an anomaly it becomes
+// "pending review". The rules are in ReadingRecorder (batch sync uses the same).
 [ApiController]
 [Route("meters/{id:guid}/readings")]
 [Authorize]

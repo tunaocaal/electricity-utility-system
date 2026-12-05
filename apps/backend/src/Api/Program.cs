@@ -14,19 +14,19 @@ using Kcetas.WorkOrders;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
-// .env'yi ortam değişkenlerine yükle, builder'dan ÖNCE olmalı.
-// NoClobber: gerçek ortam değişkeni varsa .env onu ezmez.
-// TraversePath: .env'yi bulana kadar üst klasörlere çıkar (kökteki kcetas/.env).
+// Load .env into environment variables; must happen BEFORE the builder.
+// NoClobber: a real environment variable wins over .env. TraversePath: walk up
+// the folders until .env is found (kcetas/.env at the root).
 Env.NoClobber().TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Beklenmeyen hatalar ProblemDetails olarak (bkz. GlobalExceptionHandler).
+// Unexpected errors as ProblemDetails (see GlobalExceptionHandler).
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-// Proxy (nginx, load balancer) arkasında gerçek istemci IP'si: rate limit ve audit log için.
-// TRUSTED_PROXIES: güvenilen proxy IP'leri (virgülle). Boşsa X-Forwarded-For dikkate alınmaz (sahtelenebilir).
+// The real client IP behind a proxy (nginx, load balancer): for rate limiting and the audit log.
+// TRUSTED_PROXIES: trusted proxy IPs (comma-separated). Empty: X-Forwarded-For is ignored (it can be forged).
 var trustedProxies = (builder.Configuration["TRUSTED_PROXIES"] ?? "")
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     .Select(System.Net.IPAddress.Parse)
@@ -44,7 +44,7 @@ var connectionString = PostgresConnectionString.FromConfiguration(builder.Config
 
 builder.Services
     .AddControllers()
-    // Enum'lar JSON'da sayı değil adıyla: "role": "Admin" (0 değil).
+    // Enums by name in JSON, not by number: "role": "Admin" (not 0).
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .AddAuthModule(builder.Configuration, connectionString)
     .AddLocationsModule(connectionString)
@@ -58,8 +58,9 @@ builder.Services
     .AddComplaintsModule(connectionString)
     .AddAuditModule(connectionString);
 
-// CORS: frontend (tarayıcı) başka bir adresten çağırabilsin. İzin verilen adresler CORS_ORIGINS'te
-// (virgülle). Geliştirmede varsayılan Next.js (3000) ve Vite (5173). Üretimde boşsa CORS kapalı.
+// CORS: let the frontend (browser) call from another origin. Allowed origins come from
+// CORS_ORIGINS (comma-separated). Development defaults to Next.js (3000) and Vite (5173). In
+// production CORS is off when it is empty.
 var corsOrigins = (builder.Configuration["CORS_ORIGINS"]
                    ?? (builder.Environment.IsDevelopment() ? "http://localhost:3000,http://localhost:5173" : ""))
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -68,13 +69,13 @@ builder.Services.AddCors(options => options.AddPolicy("Frontend", policy => poli
     .WithOrigins(corsOrigins)
     .AllowAnyHeader()
     .AllowAnyMethod()
-    // Tarayıcı JavaScript'i bu başlıkları ancak böyle okuyabilir.
+    // Browser JavaScript can only read these headers when they are exposed.
     .WithExposedHeaders("X-Data-Mode", "X-Data-Warning", "Retry-After", "Location")));
 
 builder.Services.AddOpenApi(options =>
 {
-    // Dokümana "Bearer token" giriş yöntemini ekle: Scalar'da token yapıştırma alanı çıkar
-    // ve korumalı endpoint'leri denerken Authorization başlığı gönderilir.
+    // Add the "Bearer token" scheme to the document: Scalar shows a field to paste the
+    // token and sends the Authorization header when trying protected endpoints.
     options.AddDocumentTransformer((document, _, _) =>
     {
         document.Components ??= new OpenApiComponents();
@@ -100,7 +101,7 @@ builder.Services.AddOpenApi(options =>
         return Task.CompletedTask;
     });
 
-    // Her uca ortak hata cevaplarını ekle (belgeleyen yoksa): istemci üretecekler hepsini tanısın.
+    // Add the common error responses to every endpoint (unless already documented), so generated clients know all of them.
     options.AddOperationTransformer((operation, context, _) =>
     {
         operation.Responses ??= new OpenApiResponses();
@@ -134,7 +135,7 @@ if (trustedProxies.Count > 0)
 
 app.UseExceptionHandler();
 
-// GUV-REQ-03: demo ortamında her cevapta açık uyarı (istemciler / ekranlar bunu gösterebilir).
+// GUV-REQ-03: an explicit warning on every response in the demo environment (clients / screens can show it).
 if (!string.Equals(builder.Configuration["KCETAS_DATA_MODE"], "Production", StringComparison.OrdinalIgnoreCase))
 {
     app.Use((context, next) =>
@@ -145,7 +146,7 @@ if (!string.Equals(builder.Configuration["KCETAS_DATA_MODE"], "Production", Stri
     });
 }
 
-// Sadece geliştirmede: API dokümanı (/openapi/v1.json) ve onu okuyan arayüz (/scalar).
+// Development only: the API document (/openapi/v1.json) and the UI that reads it (/scalar).
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -156,10 +157,10 @@ app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
-// [EnableRateLimiting] olan uçlarda istek sınırı (aşan istek controller'a hiç ulaşmaz).
+// Rate limiting on endpoints with [EnableRateLimiting] (a rejected request never reaches the controller).
 app.UseRateLimiter();
 
-// Önce "kim bu?" (token'ı doğrula), sonra "buna izni var mı?" ([Authorize]). Sıra önemli.
+// First "who is this?" (validate the token), then "is this allowed?" ([Authorize]). The order matters.
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -167,5 +168,5 @@ app.MapControllers();
 
 app.Run();
 
-// Entegrasyon testleri (WebApplicationFactory<Program>) için.
+// For the integration tests (WebApplicationFactory<Program>).
 public partial class Program;

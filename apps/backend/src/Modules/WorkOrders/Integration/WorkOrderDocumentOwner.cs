@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.WorkOrders.Integration;
 
-// Belge yüklenirken sahibin varlık kontrolü (Documents modülü bu modülü tanımaz).
+// Checks that the owner exists when a document is uploaded (the Documents module does not know this module).
 internal sealed class WorkOrderDocumentOwner(WorkOrdersDbContext db) : IDocumentOwner
 {
     public DocumentOwnerType Type => DocumentOwnerType.WorkOrder;

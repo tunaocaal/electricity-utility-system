@@ -4,8 +4,8 @@ using Kcetas.Subscriptions.Contracts;
 
 namespace Kcetas.Subscriptions.Domain;
 
-// ABN-REQ-05: sözleşme çıktısı (MOCK belge, düz metin). Gerçek perakende satış sözleşmesi metni değildir;
-// sözleşmeye giren bilgilerin doğru birleştiğini göstermek için. Saf fonksiyon: test edilebilir.
+// ABN-REQ-05: contract document (MOCK document, plain text). Not a real retail sales contract text; it
+// shows that the information going into the contract is combined correctly. Pure function: testable.
 public static class ContractDocument
 {
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");

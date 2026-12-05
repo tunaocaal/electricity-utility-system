@@ -1,43 +1,43 @@
 namespace Kcetas.Auth.Domain;
 
-// Sisteme giriş yapan personel.
+// A staff member who signs in to the system.
 public sealed class User
 {
     public const int EmailMaxLength = 256;
 
-    // Art arda bu kadar yanlış şifreden sonra hesap LockoutDuration boyunca kilitlenir.
+    // After this many wrong passwords in a row the account is locked for LockoutDuration.
     public const int MaxFailedLogins = 5;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
     public Guid Id { get; private set; }
     public string Email { get; private set; } = "";
 
-    // Şifrenin kendisi ASLA saklanmaz; sadece tek yönlü özeti (hash).
+    // The password itself is NEVER stored; only its one-way digest (hash).
     public string PasswordHash { get; private set; } = "";
 
     public UserRole Role { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    // Son başarılı girişten bu yana yanlış şifre sayısı.
+    // Wrong passwords since the last successful sign-in.
     public int FailedLoginCount { get; private set; }
 
-    // Dolu ve gelecekteyse hesap kilitli.
+    // Set and in the future: the account is locked.
     public DateTimeOffset? LockoutEndsAt { get; private set; }
 
-    // Sadece EF Core için.
+    // For EF Core only.
     private User() { }
 
     public static User Create(string email, string passwordHash, UserRole role, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
-        // E-posta büyük/küçük harf duyarsız: Ali@x.com ile ali@x.com aynı kişi.
+        // Email is case-insensitive: Ali@x.com and ali@x.com are the same person.
         email = email.Trim().ToLowerInvariant();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(email.Length, EmailMaxLength, nameof(email));
 
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
 
-        // Enum'a sayı da atanabilir ((UserRole)99): tanımlı bir rol mü diye bak.
+        // An enum can also hold a number ((UserRole)99): check that it is a defined role.
         if (!Enum.IsDefined(role))
         {
             throw new ArgumentOutOfRangeException(nameof(role));
@@ -45,7 +45,7 @@ public sealed class User
 
         return new User
         {
-            // Zamana göre sıralı Guid.
+            // Time-ordered Guid.
             Id = Guid.CreateVersion7(),
             Email = email,
             PasswordHash = passwordHash,
@@ -63,7 +63,7 @@ public sealed class User
         if (FailedLoginCount >= MaxFailedLogins)
         {
             LockoutEndsAt = now.Add(LockoutDuration);
-            // Kilit bitince yeniden 5 hak.
+            // Five attempts again once the lock expires.
             FailedLoginCount = 0;
         }
     }

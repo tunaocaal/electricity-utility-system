@@ -38,7 +38,7 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
 
-            // Bir grubun aynı tarihten geçerli iki fiyatı olamaz.
+            // A group cannot have two prices valid from the same date.
             entity.HasIndex(x => new { x.ConsumerGroup, x.ValidFrom }).IsUnique();
 
             entity.HasData(TariffSeed.All);
@@ -91,17 +91,18 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.HasIndex(x => x.Number).IsUnique();
             entity.HasIndex(x => new { x.SubscriptionId, x.PeriodEndAt });
 
-            // Bir sözleşmenin aynı anda tek "onay bekleyen" faturası olur: o onaylanmadan / iptal
-            // edilmeden yenisi hesaplanmaz (iki fatura aynı okumaları toplamasın).
+            // A contract has at most one invoice "waiting for approval": a new one is not
+            // calculated until it is approved / cancelled (two invoices must not add up the same
+            // readings).
             entity.HasIndex(x => x.SubscriptionId)
                 .IsUnique()
                 .HasFilter("status = 'Calculated'")
                 .HasDatabaseName("ix_invoices_one_calculated_per_subscription");
 
-            // Tarife satırı silinemez (faturası olan fiyat geçmişte kalmalı).
+            // A tariff row cannot be deleted (a price with invoices must stay in history).
             entity.HasOne<TariffRate>().WithMany().HasForeignKey(x => x.TariffRateId).OnDelete(DeleteBehavior.Restrict);
 
-            // Kalemler ve okumalar faturanın parçası: fatura ile birlikte yüklenir/kaydedilir.
+            // Lines and readings are part of the invoice: loaded/saved together with it.
             entity.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(x => x.Readings).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
             entity.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -109,7 +110,7 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.HasMany(x => x.Payments).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
             entity.Navigation(x => x.Payments).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-            // Gecikme taraması: onaylı + ödenmemiş + son ödeme tarihi.
+            // Overdue scan: approved + unpaid + due date.
             entity.HasIndex(x => new { x.Status, x.PaymentStatus, x.DueDate });
         });
 
@@ -163,10 +164,10 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
 
             entity.Ignore(x => x.IsGib);
 
-            // ENT-01: aynı fatura aynı hedefe aynı olay için bir kez.
+            // ENT-01: the same invoice goes to the same target for the same event once.
             entity.HasIndex(x => x.IdempotencyKey).IsUnique();
 
-            // İşçinin sorgusu: "zamanı gelmiş bekleyenler".
+            // The worker's query: "pending messages that are due".
             entity.HasIndex(x => new { x.Status, x.NextAttemptAt });
             entity.HasIndex(x => x.InvoiceId);
 
@@ -187,7 +188,7 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
 
-            // Aynı banka işlemi iki kez kaydedilmesin (tahsilat dosyası iki kez yüklense de).
+            // The same bank transaction must not be recorded twice (even if the collection file is uploaded twice).
             entity.HasIndex(x => new { x.Channel, x.Reference }).IsUnique();
         });
 
@@ -225,7 +226,7 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.Property(x => x.RecordedAt).HasColumnName("recorded_at");
             entity.Property(x => x.PrintedByUserId).HasColumnName("printed_by_user_id");
 
-            // Aynı faturanın aynı nüsha numarası iki kez olmasın (aynı anda iki çıktı).
+            // The same copy number of the same invoice must not exist twice (two prints at the same time).
             entity.HasIndex(x => new { x.InvoiceId, x.CopyNumber }).IsUnique();
 
             entity.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);

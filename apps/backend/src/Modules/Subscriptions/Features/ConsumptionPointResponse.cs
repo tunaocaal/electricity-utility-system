@@ -3,7 +3,7 @@ using Kcetas.Subscriptions.Domain;
 
 namespace Kcetas.Subscriptions.Features;
 
-// API'den dışarı çıkan tüketim noktası.
+// The consumption point as it leaves the API.
 public sealed record ConsumptionPointResponse(
     Guid Id,
     string UniqueCode,

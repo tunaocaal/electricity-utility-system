@@ -21,18 +21,18 @@ public sealed record RecordPaymentRequest(
 
 public sealed record PaymentResponse(Guid Id, Guid InvoiceId, decimal Amount, PaymentChannel Channel, string Reference, DateTimeOffset PaidAt);
 
-// Tahsilat ve borç takibi:
-//   POST /invoices/{id}/payments          -> ödeme kaydet (mock tahsilat; Admin, faturalama uzmanı)
+// Payments and debt tracking:
+//   POST /invoices/{id}/payments          -> record a payment (mock collection; Admin, billing specialist)
 //   GET  /invoices/{id}/payments
-//   GET  /subscriptions/{id}/debt          -> borç durumu (kesilebilir mi?)
-//   POST /collections/overdue-check        -> son ödemesi geçmiş faturalara kesme uyarısı (faturalama uzmanı)
+//   GET  /subscriptions/{id}/debt          -> debt status (can it be disconnected?)
+//   POST /collections/overdue-check        -> disconnection warning for invoices past their due date (billing specialist)
 [ApiController]
 [Authorize]
 public class CollectionsController(BillingDbContext db, IDebts debts, INotifier notifier, ISystemParameters parameters, TimeProvider clock) : ControllerBase
 {
     private static readonly CultureInfo TurkishCulture = CultureInfo.GetCultureInfo("tr-TR");
 
-    // Ödeme borcu kapatır ve açma iş emrinin önünü açar (SAH-04): sadece tahsilat yetkisi olanlar.
+    // A payment settles debt and unblocks the reconnection work order (SAH-04): only users with the payment right.
     [HttpPost("invoices/{id:guid}/payments")]
     [Authorize(Policy = AuthPolicies.RecordPayments)]
     public async Task<IActionResult> RecordPayment(Guid id, RecordPaymentRequest request, CancellationToken ct)
@@ -87,9 +87,10 @@ public class CollectionsController(BillingDbContext db, IDebts debts, INotifier 
     [HttpGet("subscriptions/{id:guid}/debt")]
     public async Task<IActionResult> Debt(Guid id, CancellationToken ct) => Ok(await debts.GetAsync(id, ct));
 
-    // Gereksinim 5.3: son ödeme tarihi geçmiş ve tahsil edilmemiş faturalar için ikinci bildirim / kesme uyarısı.
-    // Uyarı anı faturaya yazılır; bekleme süresi (5 iş günü) buradan başlar. Tekrar çalıştırmak güvenli:
-    // uyarısı gitmiş faturaya ikinci uyarı gitmez. (Gerçekte günlük bir zamanlanmış iş olarak çalışır.)
+    // Requirement 5.3: a second notice / disconnection warning for invoices past their due date and not
+    // collected. The warning time is written to the invoice; the waiting period (5 business days) starts there.
+    // Safe to run again: an invoice that already got a warning does not get a second one. (In real life this runs
+    // as a daily scheduled job.)
     [HttpPost("collections/overdue-check")]
     [Authorize(Policy = AuthPolicies.ManageInvoices)]
     public async Task<IActionResult> OverdueCheck(CancellationToken ct)
@@ -110,12 +111,12 @@ public class CollectionsController(BillingDbContext db, IDebts debts, INotifier 
         foreach (var invoice in overdue)
         {
             var allowedFrom = BillingRules.AddBusinessDays(today, waitDays);
-            // Aboneye giden Türkçe metin Türkçe biçimde ("499,96 TL"); API'nin İngilizce hata mesajları ise kültürden bağımsız.
+            // The Turkish text sent to the subscriber uses Turkish formatting ("499,96 TL"); the API's English error messages are culture-independent.
             var message = string.Create(TurkishCulture,
                 $"{invoice.Number} numaralı, {invoice.Remaining:0.00} TL tutarlı faturanızın son ödeme tarihi ({invoice.DueDate:dd.MM.yyyy}) geçmiştir. " +
                 $"{allowedFrom:dd.MM.yyyy} tarihine kadar ödenmezse elektriğiniz kesilebilir.");
 
-            // Önce bildirim (idempotent), sonra işaret: işaret kaydı patlarsa tekrar çalıştırınca SMS tekrar gitmez.
+            // Notify first (idempotent), then mark: if saving the mark fails, running again does not send the SMS twice.
             await notifier.NotifyAsync(new NotificationRequest(invoice.SubscriberId, NotificationKind.DisconnectionWarning, invoice.Id, message, Mandatory: true), ct);
 
             invoice.MarkDisconnectionWarningSent(now);

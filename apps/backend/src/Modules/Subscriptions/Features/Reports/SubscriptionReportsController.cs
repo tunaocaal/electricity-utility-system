@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.Reports;
 
-// Rapor 11.2-1: aktif abone ve tüketim noktası sayıları.
-// GET /reports/subscriptions
+// Report 11.2-1: numbers of active subscribers and consumption points. GET
+// /reports/subscriptions
 [ApiController]
 [Route("reports/subscriptions")]
 [Authorize(Policy = AuthPolicies.ViewReports)]
@@ -16,7 +16,7 @@ public class SubscriptionReportsController(SubscriptionsDbContext db) : Controll
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        // GroupBy -> SQL GROUP BY: sayım veritabanında yapılır, satırlar uygulamaya taşınmaz.
+        // GroupBy -> SQL GROUP BY: counting happens in the database, rows are not moved to the application.
         var points = await db.ConsumptionPoints.GroupBy(x => x.Status)
             .Select(g => new { Status = g.Key.ToString(), Count = g.Count() }).ToListAsync(ct);
 
@@ -29,7 +29,7 @@ public class SubscriptionReportsController(SubscriptionsDbContext db) : Controll
         var subscribers = await db.Subscribers.GroupBy(x => x.Type)
             .Select(g => new { Type = g.Key.ToString(), Count = g.Count() }).ToListAsync(ct);
 
-        // "Aktif abone": en az bir aktif sözleşmesi olan abone.
+        // "Active subscriber": a subscriber with at least one active contract.
         var activeSubscribers = await db.Subscriptions
             .Where(x => x.Status == Domain.SubscriptionStatus.Active)
             .Select(x => x.SubscriberId).Distinct().CountAsync(ct);

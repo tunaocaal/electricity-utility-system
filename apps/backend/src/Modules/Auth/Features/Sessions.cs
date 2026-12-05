@@ -4,11 +4,12 @@ using Kcetas.Auth.Infrastructure.Tokens;
 
 namespace Kcetas.Auth.Features;
 
-// Login ve refresh'in ortak işi: kullanıcıya yeni bir access + refresh token çifti ver.
+// The shared job of login and refresh: give the user a new access + refresh token pair.
 public sealed class Sessions(AuthDbContext db, TokenIssuer tokenIssuer, TimeProvider clock)
 {
-    // Refresh token'ı DbContext'e ekler; kaydetmek (SaveChangesAsync) çağıranın işi,
-    // böylece "eskisini iptal et + yenisini ekle" tek bir kayıtta olur.
+    // Adds the refresh token to the DbContext; saving (SaveChangesAsync) is the
+    // caller's job, so "revoke the old one + add the new one" happens in a single
+    // save.
     public TokenResponse Start(User user)
     {
         var access = tokenIssuer.Issue(user.Id, user.Email, user.Role);

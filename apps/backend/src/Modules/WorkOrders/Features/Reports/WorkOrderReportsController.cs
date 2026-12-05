@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.WorkOrders.Features.Reports;
 
-// Rapor 11.2-3 ve 11.2-7: iş emirlerinin durumu ve saha personeli performansı.
-// GET /reports/work-orders?from=&to=
+// Reports 11.2-3 and 11.2-7: work order status and field staff performance. GET
+// /reports/work-orders?from=&to=
 [ApiController]
 [Route("reports/work-orders")]
 [Authorize(Policy = AuthPolicies.ViewReports)]
@@ -29,12 +29,12 @@ public class WorkOrderReportsController(WorkOrdersDbContext db) : ControllerBase
             .Select(g => new { Type = g.Key.Type.ToString(), Status = g.Key.Status.ToString(), Count = g.Count() })
             .ToListAsync(ct);
 
-        // Şu an açık olanlar (dönemden bağımsız): atanmamış / atanmış / sahada.
+        // Currently open (regardless of the period): unassigned / assigned / in the field.
         var open = await db.WorkOrders
             .Where(x => x.Status == WorkOrderStatus.Open || x.Status == WorkOrderStatus.Assigned || x.Status == WorkOrderStatus.InProgress)
             .GroupBy(x => x.Status).Select(g => new { Status = g.Key.ToString(), Count = g.Count() }).ToListAsync(ct);
 
-        // Personel performansı: dönemde bitirdiği işler, başarısızlar, sahada ortalama süre (dakika).
+        // Staff performance: jobs finished in the period, failures, average time in the field (minutes).
         var finished = await db.WorkOrders
             .Where(x => x.FinishedAt >= start && x.FinishedAt < end && x.AssignedToUserId != null
                         && (x.Status == WorkOrderStatus.Completed || x.Status == WorkOrderStatus.Failed))

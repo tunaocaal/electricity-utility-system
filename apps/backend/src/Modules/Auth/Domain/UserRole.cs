@@ -1,16 +1,17 @@
 namespace Kcetas.Auth.Domain;
 
-// Kullanıcının rolü (gereksinim 2.1 aktörleri). Veritabanında ve token'da adıyla durur.
-// Hangi rolün neyi yapabileceği tek yerde: AuthModule'deki politikalar (AuthPolicies).
+// The user's role (requirement 2.1 actors). Stored by name in the database and in the
+// token. What each role can do is defined in one place: the policies in AuthModule
+// (AuthPolicies).
 public enum UserRole
 {
-    Admin,                   // her şey (kullanıcı yönetimi dahil)
-    Staff,                   // genel personel: temel kayıt işlemleri
-    CustomerRepresentative,  // müşteri temsilcisi: abone / tüketim noktası / sözleşme başvurusu
-    ContractOfficer,         // sözleşme yetkilisi: sözleşme onayı, güvence
-    MeterReader,             // sayaç okuma personeli: okuma, saha iş emri sonucu
-    FieldSupervisor,         // saha operasyon amiri: iş emri atama / iptal
-    BillingSpecialist,       // faturalama uzmanı: tarife, fatura onay/iptal, okuma doğrulama
-    IntegrationAdmin,        // entegrasyon / BT yöneticisi: outbox izleme, tekrar deneme
-    Auditor                  // denetçi: her şeyi okur, hiçbir şeyi değiştiremez
+    Admin,                   // everything (including user management)
+    Staff,                   // general staff: basic record keeping
+    CustomerRepresentative,  // customer representative: subscriber / consumption point / contract applications
+    ContractOfficer,         // contract officer: contract approval, security deposit
+    MeterReader,             // meter reader: readings, field work order results
+    FieldSupervisor,         // field operations supervisor: assigning / cancelling work orders
+    BillingSpecialist,       // billing specialist: tariffs, invoice approval/cancellation, reading review
+    IntegrationAdmin,        // integration / IT administrator: outbox monitoring, retries
+    Auditor                  // auditor: reads everything, changes nothing
 }

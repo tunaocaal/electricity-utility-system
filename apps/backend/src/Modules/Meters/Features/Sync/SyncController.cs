@@ -8,24 +8,24 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace Kcetas.Meters.Features.Sync;
 
-// Saha cihazının çevrimdışı kuyruğundaki tek okuma. ClientId cihazda üretilir (Guid) ve okumayla birlikte saklanır.
+// A single reading from the field device's offline queue. ClientId is generated on the device (Guid) and stored with the reading.
 public sealed record SyncReadingItem(
     [Required] Guid? ClientId,
     [Required] Guid? MeterId,
-    // MVC bu nesnenin İÇİNİ doğrulamasın: tek bir hatalı okuma bütün paketi 400 ile reddederdi.
-    // Her okumayı controller kendisi doğrular ve sadece o okumayı "Rejected" sayar.
+    // MVC must not validate INSIDE this object: one bad reading would reject the whole batch
+    // with 400. The controller validates each reading itself and counts only that reading as
+    // "Rejected".
     [Required, ValidateNever] RecordReadingRequest? Reading);
 
 public sealed record SyncReadingsRequest([Required, MinLength(1), MaxLength(SyncController.MaxItems)] IReadOnlyList<SyncReadingItem> Items);
 
-// Created / Duplicate: sunucuda var, cihaz kuyruğundan silebilir. Rejected: düzeltilmeden tekrar gönderilmemeli.
+// Created / Duplicate: it is on the server, the device can delete it from its queue. Rejected: must not be resent before it is fixed.
 public sealed record SyncItemResult(Guid ClientId, string Status, Guid? ReadingId, string? Message, IReadOnlyDictionary<string, string[]>? Errors);
 
-// POST /sync/readings -> saha cihazının biriktirdiği okumaları toplu gönderir (SAH-REQ-05).
-//
-// Idempotent: cihaz cevabı alamayıp aynı paketi tekrar gönderirse daha önce kaydedilenler "Duplicate" döner,
-// yeni kayıt açılmaz. Her okuma kendi başına işlenir: biri reddedilse diğerleri kaydedilir. Aynı sayacın
-// okumaları sırayla (okuma anına göre) işlenir ki "önceki okuma" doğru olsun.
+// POST /sync/readings -> the field device sends its queued readings in one batch (SAH-REQ-05).
+// || Idempotent: if the device misses the response and sends the same batch again, readings already recorded return
+// "Duplicate" and no new record is created. Each reading is processed on its own: if one is rejected the others
+// are still recorded. Readings of the same meter are processed in order (by read time) so "previous reading" is right.
 [ApiController]
 [Route("sync/readings")]
 [Authorize]
@@ -45,7 +45,7 @@ public class SyncController(ReadingRecorder recorder) : ControllerBase
         {
             var clientId = item.ClientId!.Value;
 
-            // Her öğenin kendi doğrulaması (alanlar arası kurallar dahil): MVC sadece dış listeyi doğruladı.
+            // Each item's own validation (including cross-field rules): MVC validated only the outer list.
             var validation = new List<ValidationResult>();
             if (!Validator.TryValidateObject(item.Reading!, new ValidationContext(item.Reading!), validation, validateAllProperties: true))
             {

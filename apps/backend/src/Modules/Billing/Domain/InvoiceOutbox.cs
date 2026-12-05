@@ -2,12 +2,12 @@ using System.Text.Json;
 
 namespace Kcetas.Billing.Domain;
 
-// Bir fatura olayı için hangi sistemlere hangi mesajların gideceği (gereksinim 6.2.1).
+// Which messages go to which systems for an invoice event (requirement 6.2.1).
 public static class InvoiceOutbox
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    // Onay: GİB'e (alıcı kurumsalsa e-Fatura, bireyselse e-Arşiv) + ERP'ye.
+    // Approval: to GİB (e-Invoice for a corporate recipient, e-Archive for an individual) + to the ERP.
     public static IReadOnlyList<OutboxMessage> ForApproval(Invoice invoice, DateTimeOffset now)
     {
         var gib = invoice.SubscriberIsCorporate ? IntegrationTarget.GibEInvoice : IntegrationTarget.GibEArchive;
@@ -20,8 +20,8 @@ public static class InvoiceOutbox
         ];
     }
 
-    // İptal (FAT-REQ-04): GÖNDERİLMİŞ belge değiştirilemez, karşı tarafa ayrıca iptal bildirimi gider.
-    // Henüz gönderilmemiş mesajlara gerek kalmadı: atlanır.
+    // Cancellation (FAT-REQ-04): a SENT document cannot be changed; a separate cancellation notice
+    // goes to the other side. Messages not yet sent are no longer needed: they are skipped.
     public static IReadOnlyList<OutboxMessage> ForCancellation(Invoice invoice, IEnumerable<OutboxMessage> existing, DateTimeOffset now)
     {
         var created = new List<OutboxMessage>();
@@ -43,7 +43,7 @@ public static class InvoiceOutbox
         return created;
     }
 
-    // Gönderilecek belge. ENT-04: TCKN/VKN, telefon gibi kişisel veriler BİLEREK yok; sadece faturada yazanlar.
+    // The document to send. ENT-04: personal data such as the national id / tax number or phone is deliberately ABSENT; only what is printed on the invoice.
     private static string Payload(Invoice i) => JsonSerializer.Serialize(new
     {
         i.Number,

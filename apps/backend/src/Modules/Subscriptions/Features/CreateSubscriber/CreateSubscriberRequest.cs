@@ -3,12 +3,11 @@ using Kcetas.Subscriptions.Domain;
 
 namespace Kcetas.Subscriptions.Features.CreateSubscriber;
 
-// Bireysel: { "type": "Individual", "firstName", "lastName", "nationalId", "phone", ... }
-// Kurumsal: { "type": "Corporate", "companyName", "taxNumber", ... }
-//
-// IValidatableObject: attribute'larla yazılamayan, alanlar arası kurallar ("tür Individual ise
-// TCKN zorunlu") için. [ApiController] attribute'lardan sonra Validate'i de çağırır; hata varsa
-// controller metoduna hiç gelinmez, alan alan 400 döner.
+// Individual: { "type": "Individual", "firstName", "lastName", "nationalId", "phone", ... }
+// Corporate:  { "type": "Corporate", "companyName", "taxNumber", ... }
+// || IValidatableObject: for cross-field rules that attributes cannot express ("national id is required when the type is
+// Individual"). [ApiController] calls Validate after the attributes; if there are errors the controller method is
+// never reached and 400 is returned per field.
 public sealed record CreateSubscriberRequest(
     [Required] SubscriberType? Type,
     [MaxLength(Subscriber.NameMaxLength)] string? FirstName,
@@ -16,13 +15,13 @@ public sealed record CreateSubscriberRequest(
     string? NationalId,
     [MaxLength(Subscriber.CompanyNameMaxLength)] string? CompanyName,
     string? TaxNumber,
-    // İletişim zorunlu (gereksinim 4.1.2): telefon şart, e-posta isteğe bağlı.
+    // Contact is mandatory (requirement 4.1.2): phone required, email optional.
     [Required, MaxLength(Subscriber.PhoneMaxLength)] string Phone,
     [EmailAddress, MaxLength(Subscriber.EmailMaxLength)] string? Email,
     [MaxLength(Subscriber.MailingAddressMaxLength)] string? MailingAddress,
     bool SmsConsent = false,
     bool EmailConsent = false,
-    // GUV-REQ-03: demo ortamında zorunlu onay ("girdiğim veri gerçek bir kişiye ait değildir").
+    // GUV-REQ-03: mandatory confirmation in the demo environment ("the data I entered does not belong to a real person").
     bool SyntheticDataConfirmed = false) : IValidatableObject
 {
     public Contact ToContact() => new(Phone, Email, MailingAddress, SmsConsent, EmailConsent);

@@ -1,7 +1,7 @@
 namespace Kcetas.Subscriptions.Contracts;
 
-// Saha kesme / açma iş emirlerinin sözleşmeye etkisi (iş emirleri bildirir). İkisi de idempotent:
-// tekrar çağrılırsa (zaten askıda / zaten aktif) bir şey yapmaz.
+// Effect of field disconnection / reconnection work orders on the contract (work orders report
+// it). Both are idempotent: calling again (already suspended / already active) does nothing.
 public interface ISubscriptionPower
 {
     Task SuspendAsync(Guid subscriptionId, CancellationToken ct);

@@ -31,7 +31,7 @@ public class DocumentTests(ApiFixture api)
         var (tech, techId) = await api.UserAsync("MeterReader");
         var sub = await s.ActiveSubscriptionAsync(techId);
 
-        // Sahibi olmayan kayıt, izin verilmeyen tür, elle sözleşme yükleme reddedilir.
+        // A non-existent owner, a disallowed type and a manually uploaded contract are rejected.
         Assert.Equal(HttpStatusCode.NotFound, (await Upload(tech, "WorkOrder", Guid.NewGuid(), "MeterPhoto", Jpeg)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Upload(tech, "WorkOrder", sub.InstallationWorkOrderId, "MeterPhoto", [0x4D, 0x5A, 0x90, 0x00], "x.exe")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Upload(admin, "Subscriber", sub.SubscriberId, "Contract", Jpeg)).StatusCode);
@@ -46,7 +46,7 @@ public class DocumentTests(ApiFixture api)
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal(Jpeg, await download.Content.ReadAsByteArrayAsync());
 
-        // Kimlik belgesi kişisel veri: okuma personeli indiremez, müşteri temsilcisi indirir.
+        // An identity document is personal data: a meter reader cannot download it, a customer representative can.
         var identity = await Scenario.Json(await Upload(admin, "Subscriber", sub.SubscriberId, "IdentityDocument", "%PDF-1.4 demo"u8.ToArray(), "kimlik.pdf"), HttpStatusCode.Created);
         var identityUrl = $"/documents/{identity.GetProperty("id").GetGuid()}/content";
         Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync(identityUrl)).StatusCode);

@@ -11,9 +11,9 @@ using Npgsql;
 
 namespace Kcetas.IntegrationTests;
 
-// Test çalıştırması başına GEÇİCİ bir veritabanı: geliştirme veritabanıyla aynı Postgres sunucusunda
-// "kcetas_test_<zaman>_<rastgele>" adıyla açılır, migration'larla kurulur, testler bitince silinir.
-// Geliştirme veritabanına dokunulmaz. API WebApplicationFactory ile bellekte, gerçek HTTP pipeline'ıyla çalışır.
+// A THROWAWAY database per test run: created on the same Postgres server as the development database as
+// "kcetas_test_<time>_<random>", built with the migrations and dropped when the tests finish. The development
+// database is not touched. The API runs in memory with WebApplicationFactory, through the real HTTP pipeline.
 public sealed class ApiFixture : IAsyncLifetime
 {
     public const string AdminEmail = "admin@test.kcetas.com";
@@ -52,7 +52,7 @@ public sealed class ApiFixture : IAsyncLifetime
             await create.ExecuteNonQueryAsync();
         }
 
-        // Gerçek ortam değişkenleri .env'yi ezer (Program NoClobber ile yükler): API test veritabanına bağlansın.
+        // Real environment variables win over .env (Program loads it with NoClobber): so the API connects to the test database.
         Environment.SetEnvironmentVariable("POSTGRES_DB", DatabaseName);
         Environment.SetEnvironmentVariable("ADMIN_EMAIL", AdminEmail);
         Environment.SetEnvironmentVariable("ADMIN_PASSWORD", AdminPassword);
@@ -62,14 +62,15 @@ public sealed class ApiFixture : IAsyncLifetime
         await MigrateAsync();
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Development"));
-        _ = _factory.Server;   // host'u başlat (ilk admin oluşturulur)
+        _ = _factory.Server;   // start the host (the first admin is created)
     }
 
-    // Admin açılışta oluşur; tablo olmadan host başlayamaz. Bu yüzden migration'lar host'tan ÖNCE:
-    // her modülün DbContext'i kendi şemasındaki geçmiş tablosuyla (API'deki ayarın aynısı) kurulur.
+    // The admin is created at startup and the host cannot start without the tables. So the
+    // migrations run BEFORE the host: each module's DbContext is built with the history table in
+    // its own schema (the same setting as the API).
     private async Task MigrateAsync()
     {
-        // Test klasöründeki bütün modül derlemeleri (henüz yüklenmemiş olanlar dahil).
+        // Every module assembly in the test folder (including ones not loaded yet).
         var contextTypes = Directory.GetFiles(AppContext.BaseDirectory, "Kcetas.*.dll")
             .Select(path => System.Reflection.Assembly.LoadFrom(path))
             .Where(a => !a.GetName().Name!.EndsWith("Tests", StringComparison.Ordinal))
@@ -105,7 +106,7 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public Task<HttpClient> AdminAsync() => LoginAsync(AdminEmail, AdminPassword);
 
-    // Bir rolde yeni kullanıcı oluşturup onunla giriş yapar.
+    // Creates a new user with a role and signs in with it.
     public async Task<(HttpClient Client, Guid UserId)> UserAsync(string role)
     {
         var admin = await AdminAsync();
@@ -116,7 +117,7 @@ public sealed class ApiFixture : IAsyncLifetime
         return (await LoginAsync(email, "Test-Pass-123"), id);
     }
 
-    // Zaman simülasyonu gibi test hazırlıkları için doğrudan SQL.
+    // Direct SQL for test setup such as time simulation.
     public async Task SqlAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
