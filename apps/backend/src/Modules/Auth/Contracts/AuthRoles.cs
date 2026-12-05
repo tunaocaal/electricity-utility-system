@@ -35,4 +35,5 @@ public static class AuthPolicies
     public const string ManageTariffs = "ManageTariffs";
     public const string ManageIntegrations = "ManageIntegrations";
     public const string ViewAuditLog = "ViewAuditLog";
+    public const string ViewReports = "ViewReports";
 }

@@ -88,6 +88,7 @@ public static class AuthModule
             Policy(AuthPolicies.ManageTariffs, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageIntegrations, UserRole.IntegrationAdmin);
             Policy(AuthPolicies.ViewAuditLog, UserRole.Auditor);
+            Policy(AuthPolicies.ViewReports, UserRole.Auditor, UserRole.BillingSpecialist, UserRole.FieldSupervisor, UserRole.IntegrationAdmin);
         });
 
         // Denetçi salt okunur: GET dışındaki her isteği reddet (giriş/çıkış uçları hariç).
