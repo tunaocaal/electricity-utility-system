@@ -47,9 +47,11 @@ public class ListSubscribersController(SubscriptionsDbContext db) : ControllerBa
                 // joker karakter olmasın diye kaçırıyoruz.
                 var pattern = "%" + search.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
 
+                // Kaçış karakteri açıkça "\\": Npgsql varsayılanda ESCAPE '' üretir (kaçış kapalı), o zaman
+                // yukarıdaki "\%" düz metin aranırdı. Arama trigram index'iyle hızlı (bkz. AddSubscriberSearchIndex migration'ı).
                 query = query.Where(x =>
-                    EF.Functions.ILike(x.FirstName + " " + x.LastName, pattern) ||
-                    EF.Functions.ILike(x.CompanyName!, pattern));
+                    EF.Functions.ILike(x.FirstName + " " + x.LastName, pattern, @"\") ||
+                    EF.Functions.ILike(x.CompanyName!, pattern, @"\"));
             }
         }
 

@@ -27,6 +27,9 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
 
         modelBuilder.HasDefaultSchema(Schema);
 
+        // Trigram araması (ILIKE '%...%' için index): abone adı / unvan araması.
+        modelBuilder.HasPostgresExtension("pg_trgm");
+
         modelBuilder.HasSequence<long>(SubscriptionNumberSequence).StartsAt(100_001);
         modelBuilder.HasSequence<long>(UniqueCodeSequence).StartsAt(1_000_000_001);
         modelBuilder.HasSequence<long>(SubscriberNumberSequence).StartsAt(5_000_001);

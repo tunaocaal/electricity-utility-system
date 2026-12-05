@@ -29,6 +29,9 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
         [FromQuery] InvoiceStatus? status,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, MaxPageSize)] int pageSize = 20,
+        // Keyset sayfalama: bir önceki cevabın NextCursor'ı. Verilirse "page" yok sayılır.
+        // OFFSET'in aksine derin sayfalarda da hızlı: veritabanı atlanan satırları okumaz, index'ten devam eder.
+        [FromQuery] Guid? after = null,
         CancellationToken ct = default)
     {
         var query = db.Invoices.AsNoTracking();
@@ -38,17 +41,21 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
 
         var total = await query.CountAsync(ct);
 
-        var items = await query
+        // Sıra: Id (Guid v7 = oluşturulma zamanına göre artan) yeniden eskiye. Benzersiz olduğu için sayfalar karışmaz.
+        var ordered = query.OrderByDescending(x => x.Id);
+        var paged = after is { } cursor
+            ? ordered.Where(x => x.Id.CompareTo(cursor) < 0).Take(pageSize)
+            : ordered.Skip((page - 1) * pageSize).Take(pageSize);
+
+        var items = await paged
             .Include(x => x.Lines)
             .Include(x => x.Readings)
-            // Include + sayfalama: sırayı belirleyen benzersiz bir anahtar olmalı (yoksa sayfalar karışabilir).
-            .OrderByDescending(x => x.PeriodEndAt).ThenByDescending(x => x.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
             .AsSplitQuery()
             .ToListAsync(ct);
 
-        return Ok(new InvoicePage(items.Select(InvoiceResponse.From).ToList(), page, pageSize, total));
+        var nextCursor = items.Count == pageSize ? items[^1].Id : (Guid?)null;
+
+        return Ok(new InvoicePage(items.Select(InvoiceResponse.From).ToList(), page, pageSize, total, nextCursor));
     }
 
     [HttpGet("{id:guid}")]
@@ -141,4 +148,4 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
     }
 }
 
-public sealed record InvoicePage(IReadOnlyList<InvoiceResponse> Items, int Page, int PageSize, int Total);
+public sealed record InvoicePage(IReadOnlyList<InvoiceResponse> Items, int Page, int PageSize, int Total, Guid? NextCursor = null);

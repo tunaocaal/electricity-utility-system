@@ -103,6 +103,9 @@ public static class AuthModule
         // İlk admin: ADMIN_EMAIL + ADMIN_PASSWORD .env'de varsa uygulama açılırken oluşturulur.
         services.AddHostedService<AdminBootstrapper>();
 
+        // Eski oturum token'larının periyodik temizliği.
+        services.AddHostedService<RefreshTokenCleanup>();
+
         return mvc;
     }
 }
