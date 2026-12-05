@@ -18,6 +18,25 @@ Env.NoClobber().TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Beklenmeyen hatalar ProblemDetails olarak (bkz. GlobalExceptionHandler).
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// Proxy (nginx, load balancer) arkasında gerçek istemci IP'si: rate limit ve audit log için.
+// TRUSTED_PROXIES: güvenilen proxy IP'leri (virgülle). Boşsa X-Forwarded-For dikkate alınmaz (sahtelenebilir).
+var trustedProxies = (builder.Configuration["TRUSTED_PROXIES"] ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(System.Net.IPAddress.Parse)
+    .ToList();
+
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var proxy in trustedProxies) options.KnownProxies.Add(proxy);
+});
+
 var connectionString = PostgresConnectionString.FromConfiguration(builder.Configuration);
 
 builder.Services
@@ -96,6 +115,19 @@ builder.Services.AddOpenApi(options =>
 
 var app = builder.Build();
 
+if (args.Contains(Migrations.Flag))
+{
+    await Migrations.RunAsync(app.Services, app.Logger);
+    return;
+}
+
+if (trustedProxies.Count > 0)
+{
+    app.UseForwardedHeaders();
+}
+
+app.UseExceptionHandler();
+
 // GUV-REQ-03: demo ortamında her cevapta açık uyarı (istemciler / ekranlar bunu gösterebilir).
 if (!string.Equals(builder.Configuration["KCETAS_DATA_MODE"], "Production", StringComparison.OrdinalIgnoreCase))
 {
@@ -128,3 +160,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// Entegrasyon testleri (WebApplicationFactory<Program>) için.
+public partial class Program;

@@ -96,7 +96,9 @@ public static class AuthModule
         mvc.AddMvcOptions(o => o.Filters.Add<ReadOnlyRoleFilter>());
 
         // Giriş uçlarına IP başına istek sınırı (bkz. AuthRateLimits).
-        services.AddAuthRateLimits();
+        services.AddAuthRateLimits(int.TryParse(configuration[AuthRateLimits.PermitLimitKey], out var limit) && limit > 0
+            ? limit
+            : AuthRateLimits.DefaultPermitLimit);
 
         // İlk admin: ADMIN_EMAIL + ADMIN_PASSWORD .env'de varsa uygulama açılırken oluşturulur.
         services.AddHostedService<AdminBootstrapper>();

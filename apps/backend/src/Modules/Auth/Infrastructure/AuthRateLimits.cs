@@ -14,10 +14,13 @@ public static class AuthRateLimits
 {
     public const string Policy = "auth";
 
-    public const int PermitLimit = 10;
+    public const int DefaultPermitLimit = 10;
+
+    // AUTH_RATE_LIMIT_PER_MINUTE ile değiştirilebilir (entegrasyon testleri çok sayıda giriş yapar).
+    public const string PermitLimitKey = "AUTH_RATE_LIMIT_PER_MINUTE";
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
-    public static IServiceCollection AddAuthRateLimits(this IServiceCollection services)
+    public static IServiceCollection AddAuthRateLimits(this IServiceCollection services, int permitLimit)
     {
         return services.AddRateLimiter(options =>
         {
@@ -30,7 +33,7 @@ public static class AuthRateLimits
                 return ValueTask.CompletedTask;
             };
 
-            // Her IP'nin kendi sayacı: dakikada 10 istek, fazlası beklemeden reddedilir.
+            // Her IP'nin kendi sayacı: dakikada permitLimit (varsayılan 10) istek, fazlası beklemeden reddedilir.
             // Not: API ileride bir proxy (nginx vb.) arkasına girerse RemoteIpAddress proxy'nin IP'si
             // olur; o zaman ForwardedHeaders ayarı gerekir, yoksa herkes aynı sayacı paylaşır.
             options.AddPolicy(Policy, httpContext =>
@@ -38,7 +41,7 @@ public static class AuthRateLimits
                     partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = PermitLimit,
+                        PermitLimit = permitLimit,
                         Window = Window,
                         QueueLimit = 0
                     }));
