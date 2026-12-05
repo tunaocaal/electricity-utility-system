@@ -1,3 +1,4 @@
+using Kcetas.Billing.Infrastructure.Integration;
 using Kcetas.Billing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,12 @@ public static class BillingModule
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", BillingDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);
+
+        // Entegrasyon outbox'ı: mock dış sistem (tek örnek, durumu bellekte), gönderici ve arka plan işçisi.
+        mvc.Services.AddSingleton<MockIntegrationClient>();
+        mvc.Services.AddSingleton<IIntegrationClient>(sp => sp.GetRequiredService<MockIntegrationClient>());
+        mvc.Services.AddScoped<OutboxDispatcher>();
+        mvc.Services.AddHostedService<OutboxWorker>();
 
         return mvc;
     }

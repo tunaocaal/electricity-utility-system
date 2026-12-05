@@ -11,6 +11,7 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
 
     public DbSet<TariffRate> TariffRates => Set<TariffRate>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -123,6 +124,40 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.Property(x => x.ReadingId).HasColumnName("reading_id");
 
             entity.HasIndex(x => x.ReadingId);
+        });
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.ToTable("integration_outbox");
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            entity.Property(x => x.Target).HasColumnName("target").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Kind).HasColumnName("kind").HasConversion<string>().HasMaxLength(30);
+            entity.Property(x => x.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(100);
+            entity.Property(x => x.CorrelationId).HasColumnName("correlation_id");
+            entity.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb");
+            entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30);
+            entity.Property(x => x.AttemptCount).HasColumnName("attempt_count");
+            entity.Property(x => x.NextAttemptAt).HasColumnName("next_attempt_at");
+            entity.Property(x => x.LastAttemptAt).HasColumnName("last_attempt_at");
+            entity.Property(x => x.LastErrorCode).HasColumnName("last_error_code").HasMaxLength(50);
+            entity.Property(x => x.LastErrorMessage).HasColumnName("last_error_message").HasMaxLength(500);
+            entity.Property(x => x.ExternalReference).HasColumnName("external_reference").HasMaxLength(50);
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.SentAt).HasColumnName("sent_at");
+
+            entity.Ignore(x => x.IsGib);
+
+            // ENT-01: aynı fatura aynı hedefe aynı olay için bir kez.
+            entity.HasIndex(x => x.IdempotencyKey).IsUnique();
+
+            // İşçinin sorgusu: "zamanı gelmiş bekleyenler".
+            entity.HasIndex(x => new { x.Status, x.NextAttemptAt });
+            entity.HasIndex(x => x.InvoiceId);
+
+            entity.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

@@ -76,7 +76,13 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
         // Fatura kaydı patlarsa tekrar "onayla" demek güvenli: işaretleme aynı fatura için tekrar edilebilir.
         await meterReadings.MarkBilledAsync(invoice.Id, invoice.Readings.Select(r => r.ReadingId).ToList(), ct);
 
-        invoice.Approve(userId, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        invoice.Approve(userId, now);
+
+        // Outbox (FAT-REQ-03): GİB + ERP gönderim istekleri faturanın onayıyla AYNI SaveChanges'te, yani
+        // aynı transaction'da yazılır. Gönderimi arka plan işçisi yapar.
+        db.Outbox.AddRange(InvoiceOutbox.ForApproval(invoice, now));
+
         await db.SaveChangesAsync(ct);
 
         return Ok(InvoiceResponse.From(invoice));
@@ -97,7 +103,14 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
         // Önce okumaların işaretini kaldır (sadece BU faturaya işaretli olanlar; idempotent), sonra iptal et.
         await meterReadings.UnmarkBilledAsync(invoice.Id, ct);
 
-        invoice.Cancel(request.Reason, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        invoice.Cancel(request.Reason, now);
+
+        // FAT-REQ-04: gönderilmiş belge değiştirilemez; karşı tarafa iptal bildirimi kuyruğa girer.
+        // Henüz gönderilmemiş mesajlar atlanır. Fatura iptaliyle aynı transaction.
+        var messages = await db.Outbox.Where(x => x.InvoiceId == invoice.Id).ToListAsync(ct);
+        db.Outbox.AddRange(InvoiceOutbox.ForCancellation(invoice, messages, now));
+
         await db.SaveChangesAsync(ct);
 
         return Ok(InvoiceResponse.From(invoice));
