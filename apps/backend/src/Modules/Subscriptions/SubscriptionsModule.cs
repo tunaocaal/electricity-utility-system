@@ -2,6 +2,7 @@ using Kcetas.Subscriptions.Contracts;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
 using Kcetas.Subscriptions.Integration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -13,8 +14,9 @@ public static class SubscriptionsModule
 {
     public static IMvcBuilder AddSubscriptionsModule(this IMvcBuilder mvc, string connectionString)
     {
-        mvc.Services.AddDbContext<SubscriptionsDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
+        mvc.Services.AddDbContext<SubscriptionsDbContext>((sp, options) =>
+            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", SubscriptionsDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);

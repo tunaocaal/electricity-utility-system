@@ -1,5 +1,6 @@
 using Kcetas.WorkOrders.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -11,8 +12,9 @@ public static class WorkOrdersModule
 {
     public static IMvcBuilder AddWorkOrdersModule(this IMvcBuilder mvc, string connectionString)
     {
-        mvc.Services.AddDbContext<WorkOrdersDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
+        mvc.Services.AddDbContext<WorkOrdersDbContext>((sp, options) =>
+            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", WorkOrdersDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);

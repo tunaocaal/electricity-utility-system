@@ -3,6 +3,10 @@
     <Project Path="src/Api/Api.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Audit/">
+    <Project Path="src/Modules/Audit/Kcetas.Audit.csproj" />
+    <Project Path="src/Modules/Audit/Test/Kcetas.Audit.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Auth/">
     <Project Path="src/Modules/Auth/Contracts/Kcetas.Auth.Contracts.csproj" />
     <Project Path="src/Modules/Auth/Kcetas.Auth.csproj" />

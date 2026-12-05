@@ -2,6 +2,7 @@ using Kcetas.Meters.Contracts;
 using Kcetas.Meters.Infrastructure.Persistence;
 using Kcetas.Meters.Integration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -12,8 +13,9 @@ public static class MetersModule
 {
     public static IMvcBuilder AddMetersModule(this IMvcBuilder mvc, string connectionString)
     {
-        mvc.Services.AddDbContext<MetersDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
+        mvc.Services.AddDbContext<MetersDbContext>((sp, options) =>
+            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", MetersDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);

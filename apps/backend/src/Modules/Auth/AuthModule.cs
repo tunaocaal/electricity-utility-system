@@ -8,6 +8,7 @@ using Kcetas.Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -25,8 +26,9 @@ public static class AuthModule
     {
         var services = mvc.Services;
 
-        services.AddDbContext<AuthDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
+        services.AddDbContext<AuthDbContext>((sp, options) =>
+            // DI'daki EF dinleyicileri (Audit modülü kayıtlıysa audit log interceptor'ı); modül Audit'i tanımaz.
+            options.AddInterceptors(sp.GetServices<IInterceptor>()).UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", AuthDbContext.Schema)));
 
         // Şifre hash'leme: ASP.NET Core'un hazır PasswordHasher'ı (ek paket gerekmez).
