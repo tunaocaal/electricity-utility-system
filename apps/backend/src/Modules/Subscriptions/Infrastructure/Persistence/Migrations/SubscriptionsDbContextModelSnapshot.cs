@@ -80,6 +80,77 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
 
                     b.ToTable("consumption_points", "subscriptions");
                 });
+
+            modelBuilder.Entity("Kcetas.Subscriptions.Domain.Subscriber", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CompanyName")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("company_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("FirstName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("first_name");
+
+                    b.Property<string>("LastName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("NationalId")
+                        .HasMaxLength(11)
+                        .HasColumnType("character(11)")
+                        .HasColumnName("national_id")
+                        .IsFixedLength();
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(10)
+                        .HasColumnType("character(10)")
+                        .HasColumnName("tax_number")
+                        .IsFixedLength();
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NationalId")
+                        .IsUnique();
+
+                    b.HasIndex("TaxNumber")
+                        .IsUnique();
+
+                    b.ToTable("subscribers", "subscriptions", t =>
+                        {
+                            t.HasCheckConstraint("ck_subscribers_type_fields", "(type = 'Individual' AND national_id IS NOT NULL AND first_name IS NOT NULL AND last_name IS NOT NULL AND tax_number IS NULL AND company_name IS NULL) OR (type = 'Corporate' AND tax_number IS NOT NULL AND company_name IS NOT NULL AND national_id IS NULL AND first_name IS NULL AND last_name IS NULL)");
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }
