@@ -13,8 +13,9 @@ public class ListProvincesController(LocationsDbContext db) : ControllerBase
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var provinces = await db.Provinces
-            .AsNoTracking()
             .OrderBy(x => x.Id)
+            // Entity yerine response'a çevir; SQL de sadece bu kolonları seçer.
+            .Select(x => new ProvinceResponse(x.Id, x.Name))
             .ToListAsync(ct);
 
         return Ok(provinces);
