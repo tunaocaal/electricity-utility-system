@@ -1,0 +1,8 @@
+# İmaja sadece src/Api ve src/Modules girer (bkz. Dockerfile).
+**/bin/
+**/obj/
+**/Test/
+src/Testing/
+src/Tools/
+.env
+.env.*

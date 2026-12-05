@@ -18,9 +18,9 @@ internal static class PostgresConnectionString
 
         return new NpgsqlConnectionStringBuilder
         {
-            // API Docker dışında çalışıyor; db'ye compose'un açtığı 127.0.0.1:5432'den ulaşır.
-            // ("db" adı sadece compose ağının içinden, örn. pgAdmin'den çözülür.)
-            Host = "localhost",
+            // Docker dışında (dotnet run) db'ye compose'un açtığı 127.0.0.1:5432'den ulaşılır: varsayılan localhost.
+            // Konteynerde ise compose ağındaki servis adı ("db") POSTGRES_HOST ile verilir.
+            Host = configuration["POSTGRES_HOST"] is { Length: > 0 } host ? host : "localhost",
             Port = 5432,
             Database = database,
             Username = username,

@@ -1,7 +1,8 @@
 # Kcetas için yerel geliştirme servisleri.
 # Değerler kökteki .env dosyasından okunur (şablonu: .env.example).
 #
-#   docker compose up -d     başlat
+#   docker compose up -d     başlat (db + pgAdmin + migration + API)
+#   docker compose up -d db  sadece veritabanı (API'yi dotnet run ile çalıştırırken)
 #   docker compose ps        durum (db "healthy" olmalı)
 #   docker compose down      durdur (veri volume'da kalır)
 #   docker compose down -v   durdur ve veriyi SİL
@@ -47,6 +48,34 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # ================= Migration (tek seferlik) =================
+  # API imajı --migrate ile çalışır: bütün modüllerin migration'larını uygular ve çıkar.
+  migrate:
+    build: ./apps/backend
+    command: ["--migrate"]
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db          # compose ağında veritabanının adı
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # ================= API =================
+  # http://localhost:8080/scalar (Development'ta). Sadece bu makineden erişilir.
+  api:
+    build: ./apps/backend
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
 
 volumes:
   pgdata:
