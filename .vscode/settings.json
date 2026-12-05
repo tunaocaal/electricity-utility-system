@@ -1,0 +1,13 @@
+{
+  // ---- Explorer'da gizlenecekler ----
+  "files.exclude": {
+    "**/obj": true,
+    "**/bin": true
+  },
+
+  // ---- Aramaya (⇧⌘F) dahil edilmeyecekler ----
+  "search.exclude": {
+    "**/obj": true,
+    "**/bin": true
+  }
+}
