@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Geliştirme aracı: büyük hacimli SENTETİK demo verisi üretir (gereksinim 1: en az 500.000 satır endeks + fatura).
+       Bir araç olduğu için modüllerin iç sınıflarını (hesaplayıcı, TCKN kontrolü) doğrudan kullanır; API bunu yapmaz. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DotNetEnv" Version="3.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Billing\Kcetas.Billing.csproj" />
+    <ProjectReference Include="..\..\Modules\Subscriptions\Kcetas.Subscriptions.csproj" />
+  </ItemGroup>
+
+</Project>
