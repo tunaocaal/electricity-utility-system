@@ -112,6 +112,10 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("anomaly_reason");
 
+                    b.Property<Guid?>("BilledInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("billed_invoice_id");
+
                     b.Property<decimal?>("Consumption")
                         .HasPrecision(16, 3)
                         .HasColumnType("numeric(16,3)")
@@ -197,6 +201,9 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnName("work_order_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BilledInvoiceId")
+                        .HasFilter("billed_invoice_id IS NOT NULL");
 
                     b.HasIndex("MeterId")
                         .IsUnique()

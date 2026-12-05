@@ -21,6 +21,7 @@ public static class SubscriptionsModule
 
         // Diğer modüllerin tüketim noktaları hakkında sorduğu arayüz (bkz. Contracts/IConsumptionPoints).
         mvc.Services.AddScoped<IConsumptionPoints, ConsumptionPoints>();
+        mvc.Services.AddScoped<ISubscriptionsForBilling, SubscriptionsForBilling>();
 
         return mvc;
     }

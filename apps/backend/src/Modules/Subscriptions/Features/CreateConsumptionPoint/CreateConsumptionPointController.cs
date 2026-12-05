@@ -1,3 +1,4 @@
+using Kcetas.Subscriptions.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Auth.Contracts;
 using Kcetas.Locations.Contracts;

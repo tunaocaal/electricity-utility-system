@@ -1,3 +1,4 @@
+using Kcetas.Subscriptions.Contracts;
 namespace Kcetas.Subscriptions.Domain;
 
 // Tüketim noktasının yaşam döngüsü (gereksinim dokümanı 3.1).

@@ -77,6 +77,7 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             entity.Property(x => x.AnomalyReason).HasColumnName("anomaly_reason").HasMaxLength(300);
             entity.Property(x => x.Note).HasColumnName("note").HasMaxLength(MeterReading.NoteMaxLength);
             entity.Property(x => x.WorkOrderId).HasColumnName("work_order_id");
+            entity.Property(x => x.BilledInvoiceId).HasColumnName("billed_invoice_id");
             entity.Property(x => x.ReviewedByUserId).HasColumnName("reviewed_by_user_id");
             entity.Property(x => x.ReviewedAt).HasColumnName("reviewed_at");
             entity.Property(x => x.RejectionReason).HasColumnName("rejection_reason").HasMaxLength(300);
@@ -96,6 +97,8 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
 
             // Hesaplanan değer, kolonu yok.
             entity.Ignore(x => x.IsValidBase);
+
+            entity.HasIndex(x => x.BilledInvoiceId).HasFilter("billed_invoice_id IS NOT NULL");
 
             // "Bu iş emri zaten işlendi mi?" sorusu için.
             entity.HasIndex(x => x.WorkOrderId).HasFilter("work_order_id IS NOT NULL");

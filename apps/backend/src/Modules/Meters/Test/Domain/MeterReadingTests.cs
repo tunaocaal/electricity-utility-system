@@ -184,4 +184,22 @@ public class MeterReadingTests
 
         Assert.Equal(15m, typical);   // 300 kWh / 20 gün
     }
+
+    [Fact]
+    public void The_first_reading_after_a_reinstall_has_no_consumption()
+    {
+        // Sayaç önce başka bir noktada 500'e kadar saydı, söküldü, depoya döndü sayalım ve buraya takıldı.
+        var meter = Meter.Create("M-9", null, null, 2024, MeterPhase.SinglePhase, 1, Guid.CreateVersion7(), Installed);
+        meter.Install(Guid.CreateVersion7(), Installed);
+        var elsewhere = Read(meter, 500, Installed.AddDays(1));
+        meter.Remove();
+        typeof(Meter).GetProperty(nameof(Meter.Status))!.SetValue(meter, MeterStatus.InStock);   // depoya dönüş (henüz akışı yok)
+        meter.Install(Point, Installed.AddDays(10));
+
+        var first = MeterReading.Record(meter, ReadingType.MeterChange, ReadingSource.Manual, 510, elsewhere,
+            hasReadingSinceInstall: false, null, null, Installed.AddDays(10), Reader, Now);
+
+        Assert.Null(first.PreviousValue);
+        Assert.Null(first.Consumption);
+    }
 }

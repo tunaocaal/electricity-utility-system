@@ -48,6 +48,9 @@ public sealed class MeterReading
     // sonucu iki kez işlenmesin diye idempotency anahtarı olarak da kullanılır.
     public Guid? WorkOrderId { get; private set; }
 
+    // Faturaya aktarıldıysa hangi fatura (Billing modülü; FK yok).
+    public Guid? BilledInvoiceId { get; private set; }
+
     public Guid? ReviewedByUserId { get; private set; }
     public DateTimeOffset? ReviewedAt { get; private set; }
     public string? RejectionReason { get; private set; }
@@ -105,8 +108,14 @@ public sealed class MeterReading
                 throw new ArgumentOutOfRangeException(nameof(value), "A reading cannot be lower than the previous one.");
             }
 
-            reading.PreviousValue = previous.Value;
-            reading.Consumption = (value - previous.Value!.Value) * meter.Multiplier;
+            // Tüketim sadece AYNI takılma içindeki iki okuma arasında: önceki okuma sayacın bu noktaya
+            // takılmasından önceyse (sayaç önce başka yerdeydi) aradaki fark başka bir adresin tüketimidir.
+            // Bu yüzden takılma sonrası ilk okumanın (ilk endeks / değişimde yeni sayaç) tüketimi yok.
+            if (previous.ReadAt >= meter.InstalledAt)
+            {
+                reading.PreviousValue = previous.Value;
+                reading.Consumption = (value - previous.Value!.Value) * meter.Multiplier;
+            }
         }
 
         reading.Value = value;
@@ -163,6 +172,29 @@ public sealed class MeterReading
         RejectionReason = reason.Trim();
         ReviewedByUserId = reviewerUserId;
         ReviewedAt = now;
+    }
+
+    // Faturaya aktarıldı. Aynı fatura için tekrar çağrılırsa bir şey yapmaz (idempotent).
+    public void MarkBilled(Guid invoiceId)
+    {
+        if (Status == ReadingStatus.Billed && BilledInvoiceId == invoiceId) return;
+
+        if (Status != ReadingStatus.Approved)
+        {
+            throw new InvalidOperationException($"Only an approved reading can be billed (status: {Status}).");
+        }
+
+        Status = ReadingStatus.Billed;
+        BilledInvoiceId = invoiceId;
+    }
+
+    // Fatura iptal edildi: okuma yeniden faturalanabilir.
+    public void UnmarkBilled(Guid invoiceId)
+    {
+        if (Status != ReadingStatus.Billed || BilledInvoiceId != invoiceId) return;
+
+        Status = ReadingStatus.Approved;
+        BilledInvoiceId = null;
     }
 
     private void EnsurePending()

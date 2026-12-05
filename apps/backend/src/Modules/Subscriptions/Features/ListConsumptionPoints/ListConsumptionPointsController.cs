@@ -1,3 +1,4 @@
+using Kcetas.Subscriptions.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Subscriptions.Domain;
 using Kcetas.Subscriptions.Infrastructure.Persistence;

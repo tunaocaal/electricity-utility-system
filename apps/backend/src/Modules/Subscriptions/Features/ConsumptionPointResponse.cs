@@ -1,3 +1,4 @@
+using Kcetas.Subscriptions.Contracts;
 using Kcetas.Subscriptions.Domain;
 
 namespace Kcetas.Subscriptions.Features;
