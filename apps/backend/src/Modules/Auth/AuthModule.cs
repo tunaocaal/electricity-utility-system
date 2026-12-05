@@ -87,6 +87,10 @@ public static class AuthModule
             Policy(AuthPolicies.RecordPayments, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageTariffs, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageParameters);
+            // İtiraz / şikâyet: müşteri temsilcisi kaydeder, faturalama uzmanı fatura itirazını inceler.
+            // Metin kişisel bilgi içerebilir: okuma personeli görmez.
+            Policy(AuthPolicies.ManageComplaints, UserRole.CustomerRepresentative, UserRole.BillingSpecialist);
+            Policy(AuthPolicies.ViewComplaints, UserRole.CustomerRepresentative, UserRole.BillingSpecialist, UserRole.Auditor);
             Policy(AuthPolicies.ManageIntegrations, UserRole.IntegrationAdmin);
             Policy(AuthPolicies.ViewAuditLog, UserRole.Auditor);
             Policy(AuthPolicies.ManageSubscriberProtection, UserRole.ContractOfficer);

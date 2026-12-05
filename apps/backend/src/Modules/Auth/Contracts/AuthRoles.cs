@@ -34,6 +34,8 @@ public static class AuthPolicies
     public const string RecordPayments = "RecordPayments";                      // tahsilat girişi (borç kapatır, açmanın önünü açar)
     public const string ManageTariffs = "ManageTariffs";
     public const string ManageParameters = "ManageParameters";
+    public const string ManageComplaints = "ManageComplaints";
+    public const string ViewComplaints = "ViewComplaints";
     public const string ManageIntegrations = "ManageIntegrations";
     public const string ViewAuditLog = "ViewAuditLog";
     public const string ViewReports = "ViewReports";

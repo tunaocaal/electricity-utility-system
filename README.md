@@ -8,7 +8,8 @@ Tarifeler ve vergi oranları **simülasyon** değerleridir; GİB / ERP / SMS ent
 ```
 apps/backend/          .NET 10 modüler monolit
   src/Api/             uygulama girişi: modülleri birbirine bağlar
-  src/Modules/         Auth, Locations, Subscriptions, Meters, WorkOrders, Billing, Notifications, Audit
+  src/Modules/         Auth, Locations, Subscriptions, Meters, WorkOrders, Billing, Notifications,
+                       Settings (parametreler), Documents (belgeler), Complaints (itiraz/şikâyet), Audit
                        (her modül: Domain / Features / Infrastructure / Contracts / Test)
   src/Tools/DevSeed/   büyük hacimli sentetik demo verisi
 docker-compose.yml     PostgreSQL 18 + pgAdmin (sadece localhost)
@@ -31,10 +32,30 @@ dotnet run --project src/Api    # http://localhost:5224/scalar
 
 ### Migration
 
-Her modülün kendi DbContext'i ve şeması var. `src/Api` içinden:
+Her modülün kendi DbContext'i ve şeması var. Hepsini birden uygulamak için (`apps/backend` içinden):
 
 ```bash
+dotnet run --project src/Api -- --migrate
+```
+
+Tek modül / yeni migration (`src/Api` içinden):
+
+```bash
+dotnet ef migrations add <Ad> --project ../Modules/<Modül> --context <Modül>DbContext --output-dir Infrastructure/Persistence/Migrations
 dotnet ef database update --project ../Modules/<Modül> --context <Modül>DbContext
+```
+
+### Docker
+
+```bash
+docker compose up -d        # db + pgAdmin + migration + API (http://localhost:8080/scalar)
+docker compose up -d db     # sadece veritabanı (API'yi dotnet run ile çalıştırırken)
+```
+
+### Testler
+
+```bash
+dotnet test apps/backend/Kcetas.slnx   # birim testleri + geçici veritabanında entegrasyon testleri (Postgres açık olmalı)
 ```
 
 ### Demo verisi (gereksinim: en az 500.000 satır endeks + fatura)

@@ -4,7 +4,8 @@ public enum NotificationKind
 {
     DisconnectionWarning,   // son ödeme geçti: kesme uyarısı (zorunlu bildirim)
     PaymentReceived,        // ödeme alındı
-    EnergyRestored          // borç kapandı, enerji verildi
+    EnergyRestored,         // borç kapandı, enerji verildi
+    ComplaintResolved       // itiraz / şikâyet sonuçlandı (zorunlu bilgilendirme)
 }
 
 // Diğer modüllerin aboneye bildirim göndermesi için.

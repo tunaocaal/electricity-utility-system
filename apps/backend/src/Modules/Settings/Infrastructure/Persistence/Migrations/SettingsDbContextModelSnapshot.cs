@@ -77,6 +77,11 @@ namespace Kcetas.Settings.Infrastructure.Persistence.Migrations
                         {
                             Key = "workorders.require_photo",
                             Value = 0m
+                        },
+                        new
+                        {
+                            Key = "complaints.response_days",
+                            Value = 15m
                         });
                 });
 #pragma warning restore 612, 618

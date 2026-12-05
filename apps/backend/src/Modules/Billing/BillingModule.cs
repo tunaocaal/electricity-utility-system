@@ -31,6 +31,7 @@ public static class BillingModule
 
         // Diğer modüllerin sorduğu / bildirdiği arayüzler (bkz. Contracts).
         mvc.Services.AddScoped<IDebts, Debts>();
+        mvc.Services.AddScoped<IInvoiceLookup, InvoiceLookup>();
         mvc.Services.AddScoped<IServiceCharges, ServiceCharges>();
         mvc.Services.AddScoped<IClosingInvoices, ClosingInvoices>();
         mvc.Services.AddScoped<InvoiceFactory>();

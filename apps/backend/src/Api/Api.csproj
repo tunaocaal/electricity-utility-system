@@ -27,6 +27,7 @@
     <ProjectReference Include="..\Modules\Notifications\Kcetas.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Settings\Kcetas.Settings.csproj" />
     <ProjectReference Include="..\Modules\Documents\Kcetas.Documents.csproj" />
+    <ProjectReference Include="..\Modules\Complaints\Kcetas.Complaints.csproj" />
   </ItemGroup>
 
 </Project>

@@ -8,7 +8,8 @@ public sealed record SystemParameters(
     decimal ReconnectionFee,            // kesme-bağlama bedeli (TL, KDV hariç)
     decimal HighConsumptionFactor,      // günlük tüketim ortalamanın bu katını aşarsa anomali
     int OutboxMaxAttempts,              // entegrasyon mesajı en fazla kaç kez denenir
-    bool RequireFieldPhoto);            // bağlama/değişim/sökme/kesme iş emri fotoğrafsız tamamlanamaz
+    bool RequireFieldPhoto,             // bağlama/değişim/sökme/kesme iş emri fotoğrafsız tamamlanamaz
+    int ComplaintResponseDays);         // itiraz / şikâyete en geç kaç günde cevap verilir
 
 public interface ISystemParameters
 {

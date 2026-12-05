@@ -1,3 +1,4 @@
+using Kcetas.Complaints;
 using Kcetas.Documents;
 using Kcetas.Settings;
 using System.Text.Json.Serialization;
@@ -54,6 +55,7 @@ builder.Services
     .AddNotificationsModule(connectionString)
     .AddSettingsModule(connectionString)
     .AddDocumentsModule(connectionString)
+    .AddComplaintsModule(connectionString)
     .AddAuditModule(connectionString);
 
 // CORS: frontend (tarayıcı) başka bir adresten çağırabilsin. İzin verilen adresler CORS_ORIGINS'te
