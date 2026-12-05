@@ -42,6 +42,9 @@
     <Project Path="src/Modules/WorkOrders/Kcetas.WorkOrders.csproj" />
     <Project Path="src/Modules/WorkOrders/Test/Kcetas.WorkOrders.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Testing/">
+    <Project Path="src/Testing/Kcetas.IntegrationTests/Kcetas.IntegrationTests.csproj" />
+  </Folder>
   <Folder Name="/src/Tools/">
     <Project Path="src/Tools/DevSeed/Kcetas.DevSeed.csproj" />
   </Folder>
