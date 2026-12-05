@@ -9,12 +9,19 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
 
     public DbSet<ConsumptionPoint> ConsumptionPoints => Set<ConsumptionPoint>();
     public DbSet<Subscriber> Subscribers => Set<Subscriber>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+
+    // Sözleşme numaraları için Postgres sequence: her çağrıda bir sonraki sayı, eşzamanlı
+    // isteklerde bile iki sözleşme aynı numarayı almaz.
+    public const string SubscriptionNumberSequence = "subscription_number_seq";
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.HasDefaultSchema(Schema);
+
+        modelBuilder.HasSequence<long>(SubscriptionNumberSequence).StartsAt(100_001);
 
         modelBuilder.Entity<ConsumptionPoint>(entity =>
         {
@@ -70,6 +77,45 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             // bu yüzden kurumsalların boş TCKN'leri çakışmaz.
             entity.HasIndex(x => x.NationalId).IsUnique();
             entity.HasIndex(x => x.TaxNumber).IsUnique();
+        });
+
+        modelBuilder.Entity<Subscription>(entity =>
+        {
+            entity.ToTable("subscriptions", table =>
+            {
+                table.HasCheckConstraint("ck_subscriptions_end_after_start", "end_date IS NULL OR end_date >= start_date");
+                table.HasCheckConstraint("ck_subscriptions_deposit_not_negative", "security_deposit >= 0");
+            });
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            // Değeri veritabanı verir; EF Core INSERT'ten sonra okuyup nesneye yazar.
+            entity.Property(x => x.Number).HasColumnName("number")
+                .HasDefaultValueSql($"nextval('{Schema}.{SubscriptionNumberSequence}')")
+                .ValueGeneratedOnAdd();
+            entity.Property(x => x.SubscriberId).HasColumnName("subscriber_id");
+            entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
+            entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.StartDate).HasColumnName("start_date");
+            entity.Property(x => x.EndDate).HasColumnName("end_date");
+            entity.Property(x => x.SecurityDeposit).HasColumnName("security_deposit").HasPrecision(12, 2);
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(x => x.TerminatedAt).HasColumnName("terminated_at");
+
+            entity.HasIndex(x => x.Number).IsUnique();
+
+            // Aynı modül: gerçek yabancı anahtarlar. Sözleşmesi olan abone/nokta silinemez.
+            entity.HasOne<Subscriber>().WithMany().HasForeignKey(x => x.SubscriberId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ConsumptionPoint>().WithMany().HasForeignKey(x => x.ConsumptionPointId).OnDelete(DeleteBehavior.Restrict);
+
+            // Bir noktada aynı anda tek Active sözleşme (kısmi unique index). Bitmiş sözleşmeler
+            // filtre dışında kaldığı için bir noktanın geçmişte birçok sözleşmesi olabilir.
+            entity.HasIndex(x => x.ConsumptionPointId)
+                .IsUnique()
+                .HasFilter("status = 'Active'")
+                .HasDatabaseName("ix_subscriptions_one_active_per_point");
         });
     }
 }

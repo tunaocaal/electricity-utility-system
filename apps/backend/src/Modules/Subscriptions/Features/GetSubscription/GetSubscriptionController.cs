@@ -1,0 +1,21 @@
+using Kcetas.Subscriptions.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kcetas.Subscriptions.Features.GetSubscription;
+
+// GET /subscriptions/{id} -> tek sözleşme (abone adı ve adresle); yoksa 404.
+[ApiController]
+[Route("subscriptions")]
+[Authorize]
+public class GetSubscriptionController(SubscriptionsDbContext db) : ControllerBase
+{
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
+    {
+        var subscription = await db.SubscriptionResponses().FirstOrDefaultAsync(x => x.Id == id, ct);
+
+        return subscription is null ? NotFound() : Ok(subscription);
+    }
+}

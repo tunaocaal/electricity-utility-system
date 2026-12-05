@@ -23,6 +23,9 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("subscription_number_seq")
+                .StartsAt(100001L);
+
             modelBuilder.Entity("Kcetas.Subscriptions.Domain.ConsumptionPoint", b =>
                 {
                     b.Property<Guid>("Id")
@@ -150,6 +153,92 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_subscribers_type_fields", "(type = 'Individual' AND national_id IS NOT NULL AND first_name IS NOT NULL AND last_name IS NOT NULL AND tax_number IS NULL AND company_name IS NULL) OR (type = 'Corporate' AND tax_number IS NOT NULL AND company_name IS NOT NULL AND national_id IS NULL AND first_name IS NULL AND last_name IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Kcetas.Subscriptions.Domain.Subscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConsumptionPointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consumption_point_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<long>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("number")
+                        .HasDefaultValueSql("nextval('subscriptions.subscription_number_seq')");
+
+                    b.Property<decimal>("SecurityDeposit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("security_deposit");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubscriberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subscriber_id");
+
+                    b.Property<DateTimeOffset?>("TerminatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terminated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumptionPointId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_subscriptions_one_active_per_point")
+                        .HasFilter("status = 'Active'");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("SubscriberId");
+
+                    b.ToTable("subscriptions", "subscriptions", t =>
+                        {
+                            t.HasCheckConstraint("ck_subscriptions_deposit_not_negative", "security_deposit >= 0");
+
+                            t.HasCheckConstraint("ck_subscriptions_end_after_start", "end_date IS NULL OR end_date >= start_date");
+                        });
+                });
+
+            modelBuilder.Entity("Kcetas.Subscriptions.Domain.Subscription", b =>
+                {
+                    b.HasOne("Kcetas.Subscriptions.Domain.ConsumptionPoint", null)
+                        .WithMany()
+                        .HasForeignKey("ConsumptionPointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Kcetas.Subscriptions.Domain.Subscriber", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
