@@ -31,6 +31,7 @@ public static class AuthPolicies
     public const string ReviewReadings = "ReviewReadings";
     public const string ManageWorkOrders = "ManageWorkOrders";                  // ata / iptal
     public const string ManageInvoices = "ManageInvoices";                      // onay / iptal
+    public const string RecordPayments = "RecordPayments";                      // tahsilat girişi (borç kapatır, açmanın önünü açar)
     public const string ManageTariffs = "ManageTariffs";
     public const string ManageIntegrations = "ManageIntegrations";
     public const string ViewAuditLog = "ViewAuditLog";

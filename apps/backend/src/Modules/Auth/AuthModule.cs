@@ -84,6 +84,7 @@ public static class AuthModule
             Policy(AuthPolicies.ReviewReadings, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageWorkOrders, UserRole.FieldSupervisor);
             Policy(AuthPolicies.ManageInvoices, UserRole.BillingSpecialist);
+            Policy(AuthPolicies.RecordPayments, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageTariffs, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageIntegrations, UserRole.IntegrationAdmin);
             Policy(AuthPolicies.ViewAuditLog, UserRole.Auditor);

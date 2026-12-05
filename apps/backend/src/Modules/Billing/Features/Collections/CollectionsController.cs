@@ -21,7 +21,7 @@ public sealed record RecordPaymentRequest(
 public sealed record PaymentResponse(Guid Id, Guid InvoiceId, decimal Amount, PaymentChannel Channel, string Reference, DateTimeOffset PaidAt);
 
 // Tahsilat ve borç takibi:
-//   POST /invoices/{id}/payments          -> ödeme kaydet (mock tahsilat)
+//   POST /invoices/{id}/payments          -> ödeme kaydet (mock tahsilat; Admin, faturalama uzmanı)
 //   GET  /invoices/{id}/payments
 //   GET  /subscriptions/{id}/debt          -> borç durumu (kesilebilir mi?)
 //   POST /collections/overdue-check        -> son ödemesi geçmiş faturalara kesme uyarısı (faturalama uzmanı)
@@ -31,7 +31,9 @@ public class CollectionsController(BillingDbContext db, IDebts debts, INotifier 
 {
     private static readonly CultureInfo TurkishCulture = CultureInfo.GetCultureInfo("tr-TR");
 
+    // Ödeme borcu kapatır ve açma iş emrinin önünü açar (SAH-04): sadece tahsilat yetkisi olanlar.
     [HttpPost("invoices/{id:guid}/payments")]
+    [Authorize(Policy = AuthPolicies.RecordPayments)]
     public async Task<IActionResult> RecordPayment(Guid id, RecordPaymentRequest request, CancellationToken ct)
     {
         var invoice = await db.Invoices.Include(x => x.Payments).FirstOrDefaultAsync(x => x.Id == id, ct);
