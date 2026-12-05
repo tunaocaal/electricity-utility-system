@@ -1,3 +1,4 @@
+using Kcetas.Auth.Contracts;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,6 @@ public class GetSubscriberController(SubscriptionsDbContext db) : ControllerBase
     {
         var subscriber = await db.Subscribers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
 
-        return subscriber is null ? NotFound() : Ok(SubscriberResponse.From(subscriber));
+        return subscriber is null ? NotFound() : Ok(SubscriberResponse.From(subscriber, User.CanViewPersonalData()));
     }
 }

@@ -3,8 +3,10 @@ using Kcetas.Subscriptions.Domain;
 namespace Kcetas.Subscriptions.Features;
 
 // API'den dışarı çıkan abone. Türe göre bazı alanlar null (bireyselde CompanyName/TaxNumber...).
+// IsMasked = true ise kimlik/iletişim alanları maskeli (çağıranın kişisel veri yetkisi yok).
 public sealed record SubscriberResponse(
     Guid Id,
+    long Number,
     SubscriberType Type,
     string DisplayName,
     string? FirstName,
@@ -14,10 +16,28 @@ public sealed record SubscriberResponse(
     string? TaxNumber,
     string? Phone,
     string? Email,
+    string? MailingAddress,
+    bool SmsConsent,
+    bool EmailConsent,
+    bool IsMasked,
     DateTimeOffset CreatedAt,
     Guid CreatedByUserId)
 {
-    public static SubscriberResponse From(Subscriber s) => new(
-        s.Id, s.Type, s.DisplayName, s.FirstName, s.LastName, s.NationalId,
-        s.CompanyName, s.TaxNumber, s.Phone, s.Email, s.CreatedAt, s.CreatedByUserId);
+    // canViewPersonalData: User.CanViewPersonalData() (Auth.Contracts). Karar Auth'ta, uygulama burada.
+    public static SubscriberResponse From(Subscriber s, bool canViewPersonalData)
+    {
+        var mask = !canViewPersonalData;
+
+        return new SubscriberResponse(
+            s.Id, s.Number, s.Type, s.DisplayName, s.FirstName, s.LastName,
+            mask ? PersonalDataMask.Id(s.NationalId) : s.NationalId,
+            s.CompanyName,
+            // VKN bir şirketin vergi numarası; tüzel kişide kişisel veri sayılmaz ama tutarlılık için o da maskeli.
+            mask ? PersonalDataMask.Id(s.TaxNumber) : s.TaxNumber,
+            mask ? PersonalDataMask.Phone(s.Phone) : s.Phone,
+            mask ? PersonalDataMask.Email(s.Email) : s.Email,
+            mask ? PersonalDataMask.Text(s.MailingAddress) : s.MailingAddress,
+            s.SmsConsent, s.EmailConsent, mask,
+            s.CreatedAt, s.CreatedByUserId);
+    }
 }

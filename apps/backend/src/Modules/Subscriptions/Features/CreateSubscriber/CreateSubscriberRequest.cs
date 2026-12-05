@@ -3,7 +3,7 @@ using Kcetas.Subscriptions.Domain;
 
 namespace Kcetas.Subscriptions.Features.CreateSubscriber;
 
-// Bireysel: { "type": "Individual", "firstName", "lastName", "nationalId", ... }
+// Bireysel: { "type": "Individual", "firstName", "lastName", "nationalId", "phone", ... }
 // Kurumsal: { "type": "Corporate", "companyName", "taxNumber", ... }
 //
 // IValidatableObject: attribute'larla yazılamayan, alanlar arası kurallar ("tür Individual ise
@@ -16,11 +16,23 @@ public sealed record CreateSubscriberRequest(
     string? NationalId,
     [MaxLength(Subscriber.CompanyNameMaxLength)] string? CompanyName,
     string? TaxNumber,
-    [MaxLength(Subscriber.PhoneMaxLength)] string? Phone,
-    [EmailAddress, MaxLength(Subscriber.EmailMaxLength)] string? Email) : IValidatableObject
+    // İletişim zorunlu (gereksinim 4.1.2): telefon şart, e-posta isteğe bağlı.
+    [Required, MaxLength(Subscriber.PhoneMaxLength)] string Phone,
+    [EmailAddress, MaxLength(Subscriber.EmailMaxLength)] string? Email,
+    [MaxLength(Subscriber.MailingAddressMaxLength)] string? MailingAddress,
+    bool SmsConsent = false,
+    bool EmailConsent = false) : IValidatableObject
 {
+    public Contact ToContact() => new(Phone, Email, MailingAddress, SmsConsent, EmailConsent);
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (!string.IsNullOrWhiteSpace(Phone) && !Subscriber.IsPhone(Phone.Trim()))
+            yield return new("Phone must have 10 to 13 digits.", [nameof(Phone)]);
+
+        if (EmailConsent && string.IsNullOrWhiteSpace(Email))
+            yield return new("Email consent needs an email address.", [nameof(EmailConsent)]);
+
         if (Type == SubscriberType.Individual)
         {
             if (string.IsNullOrWhiteSpace(FirstName))

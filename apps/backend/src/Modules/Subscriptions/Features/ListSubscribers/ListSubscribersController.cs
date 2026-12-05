@@ -1,3 +1,4 @@
+using Kcetas.Auth.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Subscriptions.Domain;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
@@ -51,6 +52,7 @@ public class ListSubscribersController(SubscriptionsDbContext db) : ControllerBa
             }
         }
 
+        var canView = User.CanViewPersonalData();
         var total = await query.CountAsync(ct);
 
         var items = await query
@@ -59,7 +61,7 @@ public class ListSubscribersController(SubscriptionsDbContext db) : ControllerBa
             .Take(pageSize)
             .ToListAsync(ct);
 
-        return Ok(new SubscriberPage(items.Select(SubscriberResponse.From).ToList(), page, pageSize, total));
+        return Ok(new SubscriberPage(items.Select(x => SubscriberResponse.From(x, canView)).ToList(), page, pageSize, total));
     }
 }
 

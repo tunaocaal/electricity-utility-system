@@ -26,6 +26,9 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
             modelBuilder.HasSequence("consumption_point_code_seq")
                 .StartsAt(1000000001L);
 
+            modelBuilder.HasSequence("subscriber_number_seq")
+                .StartsAt(5000001L);
+
             modelBuilder.HasSequence("subscription_number_seq")
                 .StartsAt(100001L);
 
@@ -138,6 +141,10 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
 
+                    b.Property<bool>("EmailConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_consent");
+
                     b.Property<string>("FirstName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -148,16 +155,31 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("last_name");
 
+                    b.Property<string>("MailingAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("mailing_address");
+
                     b.Property<string>("NationalId")
                         .HasMaxLength(11)
                         .HasColumnType("character(11)")
                         .HasColumnName("national_id")
                         .IsFixedLength();
 
+                    b.Property<long>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("number")
+                        .HasDefaultValueSql("nextval('subscriptions.subscriber_number_seq')");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("phone");
+
+                    b.Property<bool>("SmsConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sms_consent");
 
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(10)
@@ -174,6 +196,9 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NationalId")
+                        .IsUnique();
+
+                    b.HasIndex("Number")
                         .IsUnique();
 
                     b.HasIndex("TaxNumber")

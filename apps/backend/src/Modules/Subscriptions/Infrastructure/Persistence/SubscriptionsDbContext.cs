@@ -18,6 +18,8 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
     // Dışarıdan tekil kod gelmezse kullanılacak sıra (1000000001, 1000000002...).
     public const string UniqueCodeSequence = "consumption_point_code_seq";
 
+    public const string SubscriberNumberSequence = "subscriber_number_seq";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -26,6 +28,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
 
         modelBuilder.HasSequence<long>(SubscriptionNumberSequence).StartsAt(100_001);
         modelBuilder.HasSequence<long>(UniqueCodeSequence).StartsAt(1_000_000_001);
+        modelBuilder.HasSequence<long>(SubscriberNumberSequence).StartsAt(5_000_001);
 
         modelBuilder.Entity<ConsumptionPoint>(entity =>
         {
@@ -75,6 +78,9 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.HasKey(x => x.Id);
 
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.Number).HasColumnName("number")
+                .HasDefaultValueSql($"nextval('{Schema}.{SubscriberNumberSequence}')")
+                .ValueGeneratedOnAdd();
             entity.Property(x => x.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.FirstName).HasColumnName("first_name").HasMaxLength(Subscriber.NameMaxLength);
             entity.Property(x => x.LastName).HasColumnName("last_name").HasMaxLength(Subscriber.NameMaxLength);
@@ -83,6 +89,9 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.Property(x => x.TaxNumber).HasColumnName("tax_number").HasMaxLength(10).IsFixedLength();
             entity.Property(x => x.Phone).HasColumnName("phone").HasMaxLength(Subscriber.PhoneMaxLength);
             entity.Property(x => x.Email).HasColumnName("email").HasMaxLength(Subscriber.EmailMaxLength);
+            entity.Property(x => x.MailingAddress).HasColumnName("mailing_address").HasMaxLength(Subscriber.MailingAddressMaxLength);
+            entity.Property(x => x.SmsConsent).HasColumnName("sms_consent");
+            entity.Property(x => x.EmailConsent).HasColumnName("email_consent");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
 
@@ -93,6 +102,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             // bu yüzden kurumsalların boş TCKN'leri çakışmaz.
             entity.HasIndex(x => x.NationalId).IsUnique();
             entity.HasIndex(x => x.TaxNumber).IsUnique();
+            entity.HasIndex(x => x.Number).IsUnique();
         });
 
         modelBuilder.Entity<Subscription>(entity =>

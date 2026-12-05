@@ -34,7 +34,7 @@ public class CreateSubscriberController(SubscriptionsDbContext db, TimeProvider 
             }
 
             subscriber = Subscriber.CreateIndividual(
-                request.FirstName!, request.LastName!, nationalId, request.Phone, request.Email, userId, now);
+                request.FirstName!, request.LastName!, nationalId, request.ToContact(), userId, now);
         }
         else
         {
@@ -46,12 +46,12 @@ public class CreateSubscriberController(SubscriptionsDbContext db, TimeProvider 
             }
 
             subscriber = Subscriber.CreateCorporate(
-                request.CompanyName!, taxNumber, request.Phone, request.Email, userId, now);
+                request.CompanyName!, taxNumber, request.ToContact(), userId, now);
         }
 
         db.Subscribers.Add(subscriber);
         await db.SaveChangesAsync(ct);
 
-        return Created($"/subscribers/{subscriber.Id}", SubscriberResponse.From(subscriber));
+        return Created($"/subscribers/{subscriber.Id}", SubscriberResponse.From(subscriber, User.CanViewPersonalData()));
     }
 }
