@@ -2,4 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/Api/Api.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Locations/">
+    <Project Path="src/Modules/Locations/Contracts/Kcetas.Locations.Contracts.csproj" />
+    <Project Path="src/Modules/Locations/Kcetas.Locations.csproj" />
+    <Project Path="src/Modules/Locations/Test/Kcetas.Locations.Tests.csproj" />
+  </Folder>
 </Solution>

@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="Contracts\Kcetas.Locations.Contracts.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- Tests and Contracts are separate projects -->
+  <ItemGroup>
+    <Compile Remove="Test/**/*.cs" />
+    <Compile Remove="Contracts/**/*.cs" />
+  </ItemGroup>
+
+</Project>
