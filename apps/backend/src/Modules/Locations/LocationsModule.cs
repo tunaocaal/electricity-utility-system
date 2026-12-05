@@ -1,4 +1,6 @@
+using Kcetas.Locations.Contracts;
 using Kcetas.Locations.Infrastructure.Persistence;
+using Kcetas.Locations.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,6 +14,9 @@ public static class LocationsModule
             options.UseNpgsql(connectionString, npgsql =>
                 // Uygulanan migration'ların kaydı da modülün kendi şemasında tutulur.
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", LocationsDbContext.Schema)));
+
+        // Diğer modüllerin Locations'a soru sorduğu arayüz (bkz. Contracts/IDistricts).
+        mvc.Services.AddScoped<IDistricts, Districts>();
 
         return mvc;
     }
