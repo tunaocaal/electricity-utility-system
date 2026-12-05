@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Kcetas.Auth.Infrastructure.Tokens;
+using Kcetas.Auth.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Refresh;
@@ -12,6 +14,7 @@ public sealed record RefreshRequest([Required] string RefreshToken);
 // [Authorize] YOK: access token'ın süresi zaten dolmuş olabilir; kimlik kanıtı refresh token'ın kendisi.
 [ApiController]
 [Route("auth/refresh")]
+[EnableRateLimiting(AuthRateLimits.Policy)]
 public class RefreshController(AuthDbContext db, Sessions sessions, TimeProvider clock) : ControllerBase
 {
     [HttpPost]

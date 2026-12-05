@@ -69,6 +69,9 @@ public static class AuthModule
 
         services.AddAuthorization();
 
+        // Giriş uçlarına IP başına istek sınırı (bkz. AuthRateLimits).
+        services.AddAuthRateLimits();
+
         // İlk admin: ADMIN_EMAIL + ADMIN_PASSWORD .env'de varsa uygulama açılırken oluşturulur.
         services.AddHostedService<AdminBootstrapper>();
 

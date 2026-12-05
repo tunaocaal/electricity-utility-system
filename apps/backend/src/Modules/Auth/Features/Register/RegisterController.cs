@@ -1,8 +1,10 @@
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Infrastructure.Persistence;
+using Kcetas.Auth.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Register;
@@ -11,6 +13,7 @@ namespace Kcetas.Auth.Features.Register;
 // 201 Created; e-posta kullanılıyorsa 409.
 [ApiController]
 [Route("auth/register")]
+[EnableRateLimiting(AuthRateLimits.Policy)]
 [Authorize(Roles = nameof(UserRole.Admin))]
 public class RegisterController(
     AuthDbContext db,

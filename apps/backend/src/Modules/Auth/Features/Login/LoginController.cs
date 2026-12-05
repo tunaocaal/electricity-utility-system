@@ -1,16 +1,18 @@
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Http;
+using Kcetas.Auth.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Login;
 
 // POST /auth/login -> e-posta + şifre doğruysa 200 ve token çifti (access + refresh); değilse 401.
-// Art arda 5 yanlış şifrede hesap 15 dk kilitlenir: o sürede 429.
+// Art arda 5 yanlış şifrede hesap 15 dk kilitlenir: o sürede doğru şifre de 401 alır.
 [ApiController]
 [Route("auth/login")]
+[EnableRateLimiting(AuthRateLimits.Policy)]
 public class LoginController(
     AuthDbContext db,
     IPasswordHasher<User> passwordHasher,
@@ -41,9 +43,12 @@ public class LoginController(
         }
 
         // Kilitliyse şifreye hiç bakma: doğru şifre de kilidi açmaz, yoksa kilidin anlamı kalmaz.
+        // Cevap "kullanıcı yok" ile birebir aynı (aynı mesaj, aynı süre): farklı bir cevap (429 gibi)
+        // "bu e-posta kayıtlı" bilgisini sızdırırdı, çünkü kayıtsız e-posta hiç kilitlenmez.
         if (user.IsLockedOut(now))
         {
-            return StatusCode(StatusCodes.Status429TooManyRequests, "Too many failed attempts. Try again later.");
+            passwordHasher.VerifyHashedPassword(null!, DummyHash, request.Password);
+            return Unauthorized("Invalid email or password.");
         }
 
         var result = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);

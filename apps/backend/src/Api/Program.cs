@@ -54,6 +54,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// [EnableRateLimiting] olan uçlarda istek sınırı (aşan istek controller'a hiç ulaşmaz).
+app.UseRateLimiter();
+
 // Önce "kim bu?" (token'ı doğrula), sonra "buna izni var mı?" ([Authorize]). Sıra önemli.
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Kcetas.Auth.Infrastructure.Tokens;
+using Kcetas.Auth.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Auth.Features.Logout;
@@ -12,6 +14,7 @@ public sealed record LogoutRequest([Required] string RefreshToken);
 // Not: elindeki access token süresi (en fazla 15 dk) dolana kadar çalışmaya devam eder; JWT'nin doğası bu.
 [ApiController]
 [Route("auth/logout")]
+[EnableRateLimiting(AuthRateLimits.Policy)]
 public class LogoutController(AuthDbContext db, TimeProvider clock) : ControllerBase
 {
     [HttpPost]
