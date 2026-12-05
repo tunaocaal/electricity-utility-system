@@ -8,6 +8,7 @@ public sealed class Meter
     public const int ModelMaxLength = 50;
     public const int MinManufactureYear = 1950;
     public const decimal MaxMultiplier = 10_000m;
+    public const int SealNumberMaxLength = 30;
 
     public Guid Id { get; private set; }
     public string SerialNumber { get; private set; } = "";
@@ -25,6 +26,9 @@ public sealed class Meter
     // Başka modülün tablosu: yabancı anahtar yok, sadece Id.
     public Guid? ConsumptionPointId { get; private set; }
     public DateTimeOffset? InstalledAt { get; private set; }
+
+    // Takılırken sayaca vurulan mühürün numarası (müdahale edilirse mühür kırılır). Sadece takılıyken dolu.
+    public string? SealNumber { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -98,8 +102,11 @@ public sealed class Meter
     }
 
     // Depodaki sayacı bir tüketim noktasına tak. Kural burada: sadece depodaki sayaç takılır.
-    public void Install(Guid consumptionPointId, DateTimeOffset now)
+    public void Install(Guid consumptionPointId, DateTimeOffset now, string? sealNumber = null)
     {
+        sealNumber = string.IsNullOrWhiteSpace(sealNumber) ? null : sealNumber.Trim().ToUpperInvariant();
+        if (sealNumber is { Length: > SealNumberMaxLength }) throw new ArgumentOutOfRangeException(nameof(sealNumber));
+
         if (consumptionPointId == Guid.Empty)
         {
             throw new ArgumentException("Consumption point is required.", nameof(consumptionPointId));
@@ -113,6 +120,7 @@ public sealed class Meter
         Status = MeterStatus.Installed;
         ConsumptionPointId = consumptionPointId;
         InstalledAt = now;
+        SealNumber = sealNumber;
     }
 
     // Takılı sayacı sök. Sökülen sayaç depoya değil "Removed" durumuna geçer
@@ -127,5 +135,6 @@ public sealed class Meter
         Status = MeterStatus.Removed;
         ConsumptionPointId = null;
         InstalledAt = null;
+        SealNumber = null;
     }
 }

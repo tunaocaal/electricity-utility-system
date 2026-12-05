@@ -44,6 +44,10 @@ public sealed class MeterReading
     public Guid ReadByUserId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    // Okuma bir iş emrinin sonucuysa o iş emri (WorkOrders modülü; FK yok). Aynı iş emrinin
+    // sonucu iki kez işlenmesin diye idempotency anahtarı olarak da kullanılır.
+    public Guid? WorkOrderId { get; private set; }
+
     public Guid? ReviewedByUserId { get; private set; }
     public DateTimeOffset? ReviewedAt { get; private set; }
     public string? RejectionReason { get; private set; }
@@ -68,9 +72,11 @@ public sealed class MeterReading
         string? note,
         DateTimeOffset readAt,
         Guid readByUserId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? workOrderId = null)
     {
         var reading = New(meter, type, source, note, readAt, readByUserId, now);
+        reading.WorkOrderId = workOrderId;
 
         ArgumentOutOfRangeException.ThrowIfNegative(value);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxValue);

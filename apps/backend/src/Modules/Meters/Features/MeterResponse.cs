@@ -14,10 +14,11 @@ public sealed record MeterResponse(
     MeterStatus Status,
     Guid? ConsumptionPointId,
     DateTimeOffset? InstalledAt,
+    string? SealNumber,
     DateTimeOffset CreatedAt,
     Guid CreatedByUserId)
 {
     public static MeterResponse From(Meter m) => new(
         m.Id, m.SerialNumber, m.Brand, m.Model, m.ManufactureYear,
-        m.Phase, m.Multiplier, m.Status, m.ConsumptionPointId, m.InstalledAt, m.CreatedAt, m.CreatedByUserId);
+        m.Phase, m.Multiplier, m.Status, m.ConsumptionPointId, m.InstalledAt, m.SealNumber, m.CreatedAt, m.CreatedByUserId);
 }

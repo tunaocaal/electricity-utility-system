@@ -1,4 +1,6 @@
+using Kcetas.Subscriptions.Contracts;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
+using Kcetas.Subscriptions.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,6 +18,9 @@ public static class SubscriptionsModule
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", SubscriptionsDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);
+
+        // Diğer modüllerin tüketim noktaları hakkında sorduğu arayüz (bkz. Contracts/IConsumptionPoints).
+        mvc.Services.AddScoped<IConsumptionPoints, ConsumptionPoints>();
 
         return mvc;
     }

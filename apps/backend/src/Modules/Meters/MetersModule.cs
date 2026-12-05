@@ -21,6 +21,7 @@ public static class MetersModule
         // Diğer modüllerin sayaç takma/sökme için kullandığı arayüz (bkz. Contracts/IMeterInstallations).
         mvc.Services.AddScoped<IMeterInstallations, MeterInstallations>();
         mvc.Services.AddScoped<IMeterReadings, MeterReadings>();
+        mvc.Services.AddScoped<IMeterOperations, MeterOperations>();
 
         return mvc;
     }

@@ -2,6 +2,7 @@ using Kcetas.Auth.Contracts;
 using Kcetas.Auth.Domain;
 using Kcetas.Auth.Features;
 using Kcetas.Auth.Infrastructure;
+using Kcetas.Auth.Integration;
 using Kcetas.Auth.Infrastructure.Persistence;
 using Kcetas.Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -43,6 +44,9 @@ public static class AuthModule
         // Access + refresh token çiftini veren yardımcı (login ve refresh kullanır). DbContext'i
         // kullandığı için scoped: her istekte yeni.
         services.AddScoped<Sessions>();
+
+        // Diğer modüllerin kullanıcılar hakkında sorduğu arayüz (bkz. Contracts/IUsers).
+        services.AddScoped<IUsers, Users>();
 
         // Gelen isteklerdeki "Authorization: Bearer <token>" başlığını doğrula.
         // TokenIssuer'ın ürettiği token'larla aynı anahtar, issuer ve audience.

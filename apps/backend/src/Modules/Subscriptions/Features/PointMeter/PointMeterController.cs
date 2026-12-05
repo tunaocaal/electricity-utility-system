@@ -1,3 +1,4 @@
+using Kcetas.Auth.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Meters.Contracts;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
@@ -35,7 +36,10 @@ public class PointMeterController(SubscriptionsDbContext db, IMeterInstallations
         return meter is null ? NotFound("No meter is installed at this consumption point.") : Ok(meter);
     }
 
+    // Sahada bağlama/sökme artık iş emriyle yapılır (endeks + mühür zorunlu). Bu doğrudan uçlar
+    // sadece Admin'e açık: veri düzeltme / acil durum için.
     [HttpPut]
+    [Authorize(Roles = AuthRoles.Admin)]
     public async Task<IActionResult> Install(Guid id, InstallMeterRequest request, CancellationToken ct)
     {
         if (!await PointExists(id, ct))
@@ -56,6 +60,7 @@ public class PointMeterController(SubscriptionsDbContext db, IMeterInstallations
     }
 
     [HttpDelete]
+    [Authorize(Roles = AuthRoles.Admin)]
     public async Task<IActionResult> Remove(Guid id, CancellationToken ct)
     {
         if (!await PointExists(id, ct))

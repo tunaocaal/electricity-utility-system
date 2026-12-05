@@ -1,0 +1,11 @@
+namespace Kcetas.Subscriptions.Contracts;
+
+// Diğer modüllerin tüketim noktaları hakkında sorduğu soru (iş emirleri: "nokta var mı, kapalı mı?").
+public interface IConsumptionPoints
+{
+    // Yoksa null.
+    Task<ConsumptionPointInfo?> FindAsync(Guid consumptionPointId, CancellationToken ct);
+}
+
+// Dışarıya verilen özet. Durum enum'u Subscriptions'ın iç meselesi; dışarıya sadece gereken bilgi.
+public sealed record ConsumptionPointInfo(Guid Id, string UniqueCode, int DistrictId, string Address, bool IsClosed);

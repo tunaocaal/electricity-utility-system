@@ -20,12 +20,13 @@ public sealed record MeterReadingResponse(
     string? Note,
     DateTimeOffset ReadAt,
     Guid ReadByUserId,
+    Guid? WorkOrderId,
     Guid? ReviewedByUserId,
     DateTimeOffset? ReviewedAt,
     string? RejectionReason)
 {
     public static MeterReadingResponse From(MeterReading r) => new(
         r.Id, r.MeterId, r.ConsumptionPointId, r.Type, r.Source, r.Status, r.Value, r.UnreadableReason,
-        r.PreviousValue, r.Consumption, r.IsAnomaly, r.AnomalyReason, r.Note, r.ReadAt, r.ReadByUserId,
+        r.PreviousValue, r.Consumption, r.IsAnomaly, r.AnomalyReason, r.Note, r.ReadAt, r.ReadByUserId, r.WorkOrderId,
         r.ReviewedByUserId, r.ReviewedAt, r.RejectionReason);
 }

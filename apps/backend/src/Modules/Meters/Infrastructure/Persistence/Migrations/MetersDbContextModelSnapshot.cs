@@ -70,6 +70,11 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("phase");
 
+                    b.Property<string>("SealNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("seal_number");
+
                     b.Property<string>("SerialNumber")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -187,12 +192,19 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(11,3)")
                         .HasColumnName("value");
 
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("MeterId")
                         .IsUnique()
                         .HasDatabaseName("ix_meter_readings_one_pending_per_meter")
                         .HasFilter("status = 'PendingReview'");
+
+                    b.HasIndex("WorkOrderId")
+                        .HasFilter("work_order_id IS NOT NULL");
 
                     b.HasIndex("ConsumptionPointId", "ReadAt");
 
