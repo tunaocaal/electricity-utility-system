@@ -23,4 +23,9 @@
     <Project Path="src/Modules/Subscriptions/Kcetas.Subscriptions.csproj" />
     <Project Path="src/Modules/Subscriptions/Test/Kcetas.Subscriptions.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/WorkOrders/">
+    <Project Path="src/Modules/WorkOrders/Contracts/Kcetas.WorkOrders.Contracts.csproj" />
+    <Project Path="src/Modules/WorkOrders/Kcetas.WorkOrders.csproj" />
+    <Project Path="src/Modules/WorkOrders/Test/Kcetas.WorkOrders.Tests.csproj" />
+  </Folder>
 </Solution>

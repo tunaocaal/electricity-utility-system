@@ -1,0 +1,183 @@
+using System.ComponentModel.DataAnnotations;
+using Kcetas.Auth.Contracts;
+using Kcetas.Meters.Contracts;
+using Kcetas.WorkOrders.Domain;
+using Kcetas.WorkOrders.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kcetas.WorkOrders.Features.WorkOrderActions;
+
+public sealed record AssignWorkOrderRequest([Required] Guid? UserId);
+
+public sealed record ReasonRequest([Required, MaxLength(WorkOrder.ReasonTextMaxLength)] string Reason);
+
+public sealed record CompleteWorkOrderRequest(
+    Guid? NewMeterId,
+    [MaxLength(WorkOrder.SealNumberMaxLength)] string? SealNumber,
+    [Range(0, 99_999_999)] decimal? InitialReading,
+    [Range(0, 99_999_999)] decimal? FinalReading,
+    [MaxLength(WorkOrder.ReportNumberMaxLength)] string? ReportNumber,
+    [MaxLength(WorkOrder.DescriptionMaxLength)] string? Note)
+{
+    public WorkOrderResult ToResult() => new(NewMeterId, SealNumber, InitialReading, FinalReading, ReportNumber, Note);
+}
+
+// İş emri adımları:
+//   POST /work-orders/{id}/assign    { userId }  -> ata (Admin)
+//   POST /work-orders/{id}/start                -> sahaya çıktım (atanan kişi)
+//   POST /work-orders/{id}/complete  { sonuç }   -> tamamla; sonuç Meters'a işlenir (atanan kişi)
+//   POST /work-orders/{id}/fail      { reason }  -> yapılamadı (atanan kişi)
+//   POST /work-orders/{id}/cancel    { reason }  -> iptal (Admin)
+[ApiController]
+[Route("work-orders/{id:guid}")]
+[Authorize]
+public class WorkOrderActionsController(
+    WorkOrdersDbContext db,
+    IUsers users,
+    IMeterOperations meters,
+    TimeProvider clock) : ControllerBase
+{
+    [HttpPost("assign")]
+    [Authorize(Roles = AuthRoles.Admin)]
+    public async Task<IActionResult> Assign(Guid id, AssignWorkOrderRequest request, CancellationToken ct)
+    {
+        if (!await users.ExistsAsync(request.UserId!.Value, ct))
+        {
+            ModelState.AddModelError(nameof(request.UserId), "User not found.");
+            return ValidationProblem(ModelState);
+        }
+
+        return await Act(id, (w, _, now) => w.Assign(request.UserId!.Value, now), ct);
+    }
+
+    [HttpPost("start")]
+    public Task<IActionResult> Start(Guid id, CancellationToken ct) =>
+        Act(id, (w, user, now) => w.Start(user, now), ct);
+
+    [HttpPost("fail")]
+    public Task<IActionResult> Fail(Guid id, ReasonRequest request, CancellationToken ct) =>
+        Act(id, (w, user, now) => w.Fail(request.Reason, user, now), ct);
+
+    [HttpPost("cancel")]
+    [Authorize(Roles = AuthRoles.Admin)]
+    public Task<IActionResult> Cancel(Guid id, ReasonRequest request, CancellationToken ct) =>
+        Act(id, (w, _, now) => w.Cancel(request.Reason, now), ct);
+
+    [HttpPost("complete")]
+    public async Task<IActionResult> Complete(Guid id, CompleteWorkOrderRequest request, CancellationToken ct)
+    {
+        if (User.GetUserId() is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var workOrder = await db.WorkOrders.FirstOrDefaultAsync(x => x.Id == id, ct);
+
+        if (workOrder is null)
+        {
+            return NotFound();
+        }
+
+        if (workOrder.Status != WorkOrderStatus.InProgress)
+        {
+            return Conflict($"Cannot complete a work order that is {workOrder.Status}.");
+        }
+
+        if (workOrder.AssignedToUserId != userId)
+        {
+            return Forbid();
+        }
+
+        // 1) Tipe göre zorunlu alanlar (SAH-REQ-03).
+        var result = request.ToResult();
+
+        foreach (var (field, error) in workOrder.ValidateResult(result))
+        {
+            ModelState.AddModelError(field, error);
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        // 2) Sonucu Meters'a işle (Meters içinde tek transaction, iş emri Id'siyle idempotent).
+        var now = clock.GetUtcNow();
+        var outcome = await ApplyToMeters(workOrder, result, userId, now, ct);
+
+        if (!outcome.Succeeded)
+        {
+            // İş emri "sahada" kalır: personel bilgiyi düzeltip tekrar dener ya da "başarısız" der.
+            return outcome.Status switch
+            {
+                MeterOperationStatus.MeterNotFound => ValidationProblemFor(nameof(request.NewMeterId), "Meter not found."),
+                MeterOperationStatus.InvalidReading => ValidationProblemFor("Reading", outcome.Error ?? "Invalid reading."),
+                _ => Conflict(outcome.Error ?? outcome.Status.ToString())
+            };
+        }
+
+        // 3) İş emrini kapat. Bu kayıt patlarsa (bağlantı koptu vs.) tekrar denemek güvenli:
+        //    Meters aynı iş emrini ikinci kez görünce AlreadyApplied der, hiçbir şeyi iki kez yapmaz.
+        workOrder.Complete(result, userId, now);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(WorkOrderResponse.From(workOrder));
+    }
+
+    private Task<MeterOperationResult> ApplyToMeters(WorkOrder w, WorkOrderResult r, Guid userId, DateTimeOffset now, CancellationToken ct) =>
+        w.Type switch
+        {
+            WorkOrderType.MeterInstallation => meters.InstallAsync(new InstallMeterCommand(
+                w.Id, r.NewMeterId!.Value, w.ConsumptionPointId, r.SealNumber!, r.InitialReading!.Value, now, userId), ct),
+
+            WorkOrderType.MeterRemoval => meters.RemoveAsync(new RemoveMeterCommand(
+                w.Id, w.ConsumptionPointId, r.FinalReading!.Value, now, userId), ct),
+
+            WorkOrderType.MeterReplacement => meters.ReplaceAsync(new ReplaceMeterCommand(
+                w.Id, w.ConsumptionPointId, r.FinalReading!.Value, r.NewMeterId!.Value, r.SealNumber!,
+                r.InitialReading!.Value, now, userId), ct),
+
+            _ => throw new InvalidOperationException($"Unknown work order type {w.Type}.")
+        };
+
+    private IActionResult ValidationProblemFor(string field, string error)
+    {
+        ModelState.AddModelError(field, error);
+        return ValidationProblem(ModelState);
+    }
+
+    // Basit adımlar için ortak iskelet: yükle, domain metodunu çağır, kaydet.
+    private async Task<IActionResult> Act(Guid id, Action<WorkOrder, Guid, DateTimeOffset> action, CancellationToken ct)
+    {
+        if (User.GetUserId() is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var workOrder = await db.WorkOrders.FirstOrDefaultAsync(x => x.Id == id, ct);
+
+        if (workOrder is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            action(workOrder, userId, clock.GetUtcNow());
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (InvalidOperationException e)
+        {
+            return Conflict(e.Message);
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        return Ok(WorkOrderResponse.From(workOrder));
+    }
+}

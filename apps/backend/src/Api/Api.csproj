@@ -21,6 +21,7 @@
     <ProjectReference Include="..\Modules\Auth\Kcetas.Auth.csproj" />
     <ProjectReference Include="..\Modules\Meters\Kcetas.Meters.csproj" />
     <ProjectReference Include="..\Modules\Subscriptions\Kcetas.Subscriptions.csproj" />
+    <ProjectReference Include="..\Modules\WorkOrders\Kcetas.WorkOrders.csproj" />
   </ItemGroup>
 
 </Project>

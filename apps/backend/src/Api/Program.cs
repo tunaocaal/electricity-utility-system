@@ -4,6 +4,7 @@ using Kcetas.Auth;
 using Kcetas.Locations;
 using Kcetas.Meters;
 using Kcetas.Subscriptions;
+using Kcetas.WorkOrders;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
@@ -23,7 +24,8 @@ builder.Services
     .AddAuthModule(builder.Configuration, connectionString)
     .AddLocationsModule(connectionString)
     .AddMetersModule(connectionString)
-    .AddSubscriptionsModule(connectionString);
+    .AddSubscriptionsModule(connectionString)
+    .AddWorkOrdersModule(connectionString);
 
 builder.Services.AddOpenApi(options =>
 {

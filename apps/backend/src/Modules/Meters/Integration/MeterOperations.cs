@@ -62,7 +62,8 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
             newMeter.Install(c.ConsumptionPointId, c.DoneAt, c.SealNumber);
             await db.SaveChangesAsync(ct);
 
-            return await AddReading(newMeter, ReadingType.MeterChange, c.NewMeterInitialReading, c.DoneAt.AddSeconds(1), c.DoneByUserId, c.WorkOrderId, ct);
+            // Aynı an olabilir: eski ve yeni sayacın okumaları farklı sayaçlara ait, çakışmazlar.
+            return await AddReading(newMeter, ReadingType.MeterChange, c.NewMeterInitialReading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
         }, ct);
 
     // Ortak iskelet: idempotency kontrolü + transaction + hata olursa geri al.

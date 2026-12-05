@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Başka modüllere SADECE Contracts üzerinden bağlanılır. -->
+    <ProjectReference Include="..\Auth\Contracts\Kcetas.Auth.Contracts.csproj" />
+    <ProjectReference Include="..\Meters\Contracts\Kcetas.Meters.Contracts.csproj" />
+    <ProjectReference Include="..\Subscriptions\Contracts\Kcetas.Subscriptions.Contracts.csproj" />
+    <ProjectReference Include="Contracts\Kcetas.WorkOrders.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- Tests and Contracts are separate projects -->
+  <ItemGroup>
+    <Compile Remove="Test/**/*.cs" />
+    <Compile Remove="Contracts/**/*.cs" />
+  </ItemGroup>
+
+</Project>
