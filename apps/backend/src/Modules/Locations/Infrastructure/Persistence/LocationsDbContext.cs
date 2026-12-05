@@ -38,8 +38,8 @@ public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : 
 
             entity.HasKey(x => x.Id);
 
-            // Id'yi veritabanı üretir (1, 2, 3...).
-            entity.Property(x => x.Id).HasColumnName("id");
+            // İlçeler de sabit veri: Id'yi biz veririz (bkz. DistrictSeed), veritabanı üretmez.
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(x => x.ProvinceId).HasColumnName("province_id");
             entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(50).IsRequired();
 
@@ -52,6 +52,8 @@ public class LocationsDbContext(DbContextOptions<LocationsDbContext> options) : 
 
             // Aynı ilde aynı adlı iki ilçe olamaz.
             entity.HasIndex(x => new { x.ProvinceId, x.Name }).IsUnique();
+
+            entity.HasData(DistrictSeed.All);
         });
     }
 }

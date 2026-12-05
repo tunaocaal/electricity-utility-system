@@ -25,11 +25,8 @@ namespace Kcetas.Locations.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Kcetas.Locations.Domain.District", b =>
                 {
                     b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -47,6 +44,104 @@ namespace Kcetas.Locations.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("districts", "locations");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 3801,
+                            Name = "Akkışla",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3802,
+                            Name = "Bünyan",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3803,
+                            Name = "Develi",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3804,
+                            Name = "Felahiye",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3805,
+                            Name = "Hacılar",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3806,
+                            Name = "İncesu",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3807,
+                            Name = "Kocasinan",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3808,
+                            Name = "Melikgazi",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3809,
+                            Name = "Özvatan",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3810,
+                            Name = "Pınarbaşı",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3811,
+                            Name = "Sarıoğlan",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3812,
+                            Name = "Sarız",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3813,
+                            Name = "Talas",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3814,
+                            Name = "Tomarza",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3815,
+                            Name = "Yahyalı",
+                            ProvinceId = 38
+                        },
+                        new
+                        {
+                            Id = 3816,
+                            Name = "Yeşilhisar",
+                            ProvinceId = 38
+                        });
                 });
 
             modelBuilder.Entity("Kcetas.Locations.Domain.Province", b =>
