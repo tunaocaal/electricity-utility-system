@@ -3,6 +3,7 @@ using DotNetEnv;
 using Kcetas.Auth;
 using Kcetas.Locations;
 using Kcetas.Meters;
+using Kcetas.Subscriptions;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
@@ -21,7 +22,8 @@ builder.Services
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .AddAuthModule(builder.Configuration, connectionString)
     .AddLocationsModule(connectionString)
-    .AddMetersModule(connectionString);
+    .AddMetersModule(connectionString)
+    .AddSubscriptionsModule(connectionString);
 
 builder.Services.AddOpenApi(options =>
 {
