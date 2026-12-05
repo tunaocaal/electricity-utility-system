@@ -69,6 +69,17 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
+                    b.Property<string>("GibReference")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("gib_reference");
+
+                    b.Property<string>("IntegrationStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("integration_status");
+
                     b.Property<DateOnly>("IssueDate")
                         .HasColumnType("date")
                         .HasColumnName("issue_date");
@@ -98,6 +109,10 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SubscriberId")
                         .HasColumnType("uuid")
                         .HasColumnName("subscriber_id");
+
+                    b.Property<bool>("SubscriberIsCorporate")
+                        .HasColumnType("boolean")
+                        .HasColumnName("subscriber_is_corporate");
 
                     b.Property<string>("SubscriberName")
                         .IsRequired()

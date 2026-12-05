@@ -2,6 +2,15 @@ namespace Kcetas.Billing.Domain;
 
 // Fatura durumları (gereksinim 3.1). Entegrasyon durumları (entegrasyonda, gönderildi, hatalı)
 // outbox aşamasında eklenecek.
+// GİB'e (e-Fatura / e-Arşiv) gönderim durumu. Fatura onaylanınca kuyruğa girer (gereksinim 6.2).
+public enum InvoiceIntegrationStatus
+{
+    NotQueued,  // onaylanmadı, gönderilecek bir şey yok
+    Pending,    // outbox'ta bekliyor / tekrar denenecek ("entegrasyonda")
+    Sent,       // GİB kabul etti ("gönderildi"): artık doğrudan değiştirilemez
+    Failed      // denemeler bitti / kalıcı hata: manuel müdahale ("hatalı")
+}
+
 public enum InvoiceStatus
 {
     Calculated,  // hesaplandı, onay bekliyor (henüz geçerli bir borç değil)
@@ -27,6 +36,7 @@ public sealed class Invoice
     public long SubscriptionNumber { get; private set; }
     public Guid SubscriberId { get; private set; }
     public string SubscriberName { get; private set; } = "";
+    public bool SubscriberIsCorporate { get; private set; }
     public Guid ConsumptionPointId { get; private set; }
     public string UniqueCode { get; private set; } = "";
 
@@ -52,6 +62,11 @@ public sealed class Invoice
     public Guid? ApprovedByUserId { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }
     public string? CancellationReason { get; private set; }
+
+    public InvoiceIntegrationStatus IntegrationStatus { get; private set; }
+
+    // GİB'in verdiği belge referansı (ETTN benzeri); gönderildiyse dolu.
+    public string? GibReference { get; private set; }
 
     private readonly List<InvoiceLine> _lines = [];
     public IReadOnlyList<InvoiceLine> Lines => _lines;
@@ -88,6 +103,7 @@ public sealed class Invoice
             SubscriptionNumber = subject.SubscriptionNumber,
             SubscriberId = subject.SubscriberId,
             SubscriberName = subject.SubscriberName,
+            SubscriberIsCorporate = subject.SubscriberIsCorporate,
             ConsumptionPointId = subject.ConsumptionPointId,
             UniqueCode = subject.UniqueCode,
             PeriodStartAt = periodStartAt,
@@ -127,6 +143,23 @@ public sealed class Invoice
         Status = InvoiceStatus.Approved;
         ApprovedAt = now;
         ApprovedByUserId = userId;
+        IntegrationStatus = InvoiceIntegrationStatus.Pending;
+    }
+
+    // Outbox işçisi GİB sonucunu işler (aynı DbContext, aynı transaction).
+    public void MarkSentToGib(string reference)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+        IntegrationStatus = InvoiceIntegrationStatus.Sent;
+        GibReference = reference;
+    }
+
+    public void MarkGibFailed() => IntegrationStatus = InvoiceIntegrationStatus.Failed;
+
+    // Manuel müdahale sonrası tekrar kuyruğa.
+    public void MarkGibPendingAgain()
+    {
+        if (IntegrationStatus == InvoiceIntegrationStatus.Failed) IntegrationStatus = InvoiceIntegrationStatus.Pending;
     }
 
     // Dönüş: iptalden önce onaylı mıydı (okumaların "faturaya aktarıldı" işareti geri alınmalı mı).
@@ -154,7 +187,7 @@ public sealed class Invoice
 // Faturanın kime/nereye kesildiği (Subscriptions'tan alınan, o anki bilgi).
 public sealed record InvoiceSubject(
     Guid SubscriptionId, long SubscriptionNumber, Guid SubscriberId, string SubscriberName,
-    Guid ConsumptionPointId, string UniqueCode);
+    Guid ConsumptionPointId, string UniqueCode, bool SubscriberIsCorporate = false);
 
 // Fatura kalemi (FAT-REQ-02: kalemler ayrı satırlarda).
 public sealed class InvoiceLine

@@ -58,6 +58,9 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.Property(x => x.SubscriptionNumber).HasColumnName("subscription_number");
             entity.Property(x => x.SubscriberId).HasColumnName("subscriber_id");
             entity.Property(x => x.SubscriberName).HasColumnName("subscriber_name").HasMaxLength(250);
+            entity.Property(x => x.SubscriberIsCorporate).HasColumnName("subscriber_is_corporate");
+            entity.Property(x => x.IntegrationStatus).HasColumnName("integration_status").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.GibReference).HasColumnName("gib_reference").HasMaxLength(50);
             entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
             entity.Property(x => x.UniqueCode).HasColumnName("unique_code").HasMaxLength(20);
             entity.Property(x => x.PeriodStartAt).HasColumnName("period_start_at");

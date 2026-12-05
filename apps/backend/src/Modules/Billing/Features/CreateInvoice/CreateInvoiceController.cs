@@ -123,7 +123,7 @@ public class CreateInvoiceController(
         var now = clock.GetUtcNow();
         var subject = new InvoiceSubject(
             subscription.SubscriptionId, subscription.Number, subscription.SubscriberId, subscription.SubscriberName,
-            subscription.ConsumptionPointId, subscription.UniqueCode);
+            subscription.ConsumptionPointId, subscription.UniqueCode, subscription.SubscriberIsCorporate);
 
         var invoice = Invoice.Create(
             subject, periodStart, periodEnd, consumption, valid.Select(r => r.ReadingId).ToList(), tariff,

@@ -8,6 +8,8 @@ public sealed record InvoiceResponse(
     Guid Id,
     string Number,
     InvoiceStatus Status,
+    InvoiceIntegrationStatus IntegrationStatus,
+    string? GibReference,
     Guid SubscriptionId,
     long SubscriptionNumber,
     Guid SubscriberId,
@@ -31,7 +33,7 @@ public sealed record InvoiceResponse(
     string? CancellationReason)
 {
     public static InvoiceResponse From(Invoice i) => new(
-        i.Id, i.Number, i.Status, i.SubscriptionId, i.SubscriptionNumber, i.SubscriberId, i.SubscriberName,
+        i.Id, i.Number, i.Status, i.IntegrationStatus, i.GibReference, i.SubscriptionId, i.SubscriptionNumber, i.SubscriberId, i.SubscriberName,
         i.ConsumptionPointId, i.UniqueCode, i.PeriodStartAt, i.PeriodEndAt, i.ConsumptionKwh,
         i.Subtotal, i.TaxTotal, i.Total, i.IssueDate, i.DueDate, i.TariffRateId,
         i.Lines.OrderBy(l => l.Order).Select(l => new InvoiceLineResponse(l.Order, l.Type, l.Description, l.Quantity, l.UnitPrice, l.Amount)).ToList(),

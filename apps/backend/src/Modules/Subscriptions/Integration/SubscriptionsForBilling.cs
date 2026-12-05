@@ -24,6 +24,7 @@ internal sealed class SubscriptionsForBilling(SubscriptionsDbContext db) : ISubs
                 s.Status.ToString(),
                 sub.Id,
                 sub.Type == SubscriberType.Individual ? sub.FirstName + " " + sub.LastName : sub.CompanyName!,
+                sub.Type == SubscriberType.Corporate,
                 p.Id,
                 p.UniqueCode,
                 p.ConsumerGroup,

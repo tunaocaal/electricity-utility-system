@@ -14,6 +14,8 @@ public sealed record SubscriptionBillingInfo(
     string Status,
     Guid SubscriberId,
     string SubscriberName,
+    // Kurumsal (VKN'li) alıcıya e-Fatura, bireysele e-Arşiv kesilir.
+    bool SubscriberIsCorporate,
     Guid ConsumptionPointId,
     string UniqueCode,
     ConsumerGroup ConsumerGroup,
