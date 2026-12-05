@@ -7,7 +7,8 @@ public enum WorkOrderType
     MeterReplacement,   // sayaç değişimi
     MeterRemoval,       // sayaç sökme
     Disconnection,      // borçtan kesme (5.3)
-    Reconnection        // ödeme sonrası açma (5.3)
+    Reconnection,       // ödeme sonrası açma (5.3)
+    FinalReading        // fesih sonrası son okuma (ABN-06); tamamlanınca kapanış faturası
 }
 
 // Durum makinesi (gereksinim 3.1):

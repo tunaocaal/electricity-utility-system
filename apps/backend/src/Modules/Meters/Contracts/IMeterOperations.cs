@@ -19,9 +19,14 @@ public interface IMeterOperations
     // Kesme: kesme anındaki endeks (Disconnection) + mühür (SAH-03).
     Task<MeterOperationResult> RecordDisconnectionAsync(DisconnectionCommand command, CancellationToken ct);
 
+    // Son okuma (fesih, ABN-06): Final tipinde okuma; sayaç yerinde kalır.
+    Task<MeterOperationResult> RecordFinalReadingAsync(FinalReadingCommand command, CancellationToken ct);
+
     // Açma: sayaca yeni mühür. Aynı mühürle tekrar çağrılabilir (doğası gereği idempotent).
     Task<MeterOperationResult> ResealAsync(Guid consumptionPointId, string sealNumber, CancellationToken ct);
 }
+
+public sealed record FinalReadingCommand(Guid WorkOrderId, Guid ConsumptionPointId, decimal Reading, DateTimeOffset DoneAt, Guid DoneByUserId);
 
 public sealed record DisconnectionCommand(
     Guid WorkOrderId, Guid ConsumptionPointId, decimal Reading, string SealNumber, DateTimeOffset DoneAt, Guid DoneByUserId);

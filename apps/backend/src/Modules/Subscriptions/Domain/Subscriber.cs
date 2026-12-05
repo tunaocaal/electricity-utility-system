@@ -1,5 +1,13 @@
 namespace Kcetas.Subscriptions.Domain;
 
+// SAH-07: hassas / istisnai tüketiciler (yaşam destek cihazı, hastane, yaşlı bakım...) için kesme koruması.
+public enum DisconnectionProtection
+{
+    None,              // normal kurallar
+    ManualApproval,    // kesme iş emri açılabilir ama saha amiri onaylamadan atanamaz
+    Blocked            // borçtan kesme yapılamaz
+}
+
 public enum SubscriberType
 {
     Individual,  // bireysel: ad + soyad + TCKN
@@ -53,6 +61,19 @@ public sealed class Subscriber
     public bool IsSynthetic { get; private set; }
 
     public void MarkSynthetic() => IsSynthetic = true;
+
+    public DisconnectionProtection Protection { get; private set; }
+    public string? ProtectionReason { get; private set; }
+    public DateTimeOffset? ProtectionChangedAt { get; private set; }
+
+    // Koruma değişikliğinin gerekçesi zorunlu (kim / ne zaman audit log'da).
+    public void SetProtection(DisconnectionProtection protection, string reason, DateTimeOffset now)
+    {
+        if (!Enum.IsDefined(protection)) throw new ArgumentOutOfRangeException(nameof(protection));
+        ProtectionReason = Required(reason, 300, nameof(reason));
+        Protection = protection;
+        ProtectionChangedAt = now;
+    }
 
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid CreatedByUserId { get; private set; }

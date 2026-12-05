@@ -1,4 +1,5 @@
 using Kcetas.Billing.Contracts;
+using Kcetas.Billing.Features.CreateInvoice;
 using Kcetas.Billing.Infrastructure.Integration;
 using Kcetas.Billing.Integration;
 using Kcetas.Billing.Infrastructure.Persistence;
@@ -31,6 +32,8 @@ public static class BillingModule
         // Diğer modüllerin sorduğu / bildirdiği arayüzler (bkz. Contracts).
         mvc.Services.AddScoped<IDebts, Debts>();
         mvc.Services.AddScoped<IServiceCharges, ServiceCharges>();
+        mvc.Services.AddScoped<IClosingInvoices, ClosingInvoices>();
+        mvc.Services.AddScoped<InvoiceFactory>();
 
         return mvc;
     }

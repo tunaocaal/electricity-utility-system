@@ -19,6 +19,8 @@
     <ProjectReference Include="..\Auth\Contracts\Kcetas.Auth.Contracts.csproj" />
     <ProjectReference Include="..\Locations\Contracts\Kcetas.Locations.Contracts.csproj" />
     <ProjectReference Include="..\Meters\Contracts\Kcetas.Meters.Contracts.csproj" />
+    <ProjectReference Include="..\WorkOrders\Contracts\Kcetas.WorkOrders.Contracts.csproj" />
+    <ProjectReference Include="..\Billing\Contracts\Kcetas.Billing.Contracts.csproj" />
     <ProjectReference Include="Contracts\Kcetas.Subscriptions.Contracts.csproj" />
   </ItemGroup>
 

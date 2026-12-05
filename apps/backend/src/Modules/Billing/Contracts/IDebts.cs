@@ -4,6 +4,9 @@ namespace Kcetas.Billing.Contracts;
 public interface IDebts
 {
     Task<DebtStatus> GetAsync(Guid subscriptionId, CancellationToken ct);
+
+    // Noktada (hangi sözleşmeden olursa olsun) ödenmemiş onaylı fatura var mı? (4.1.3: nokta kapatılırken)
+    Task<bool> HasUnpaidAtPointAsync(Guid consumptionPointId, CancellationToken ct);
 }
 
 // CanDisconnect (SAH-01): gecikmiş borç var + kesme uyarısı gönderilmiş + bekleme süresi (5 iş günü) dolmuş.

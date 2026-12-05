@@ -1,4 +1,6 @@
+using Kcetas.WorkOrders.Contracts;
 using Kcetas.WorkOrders.Infrastructure.Persistence;
+using Kcetas.WorkOrders.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,11 @@ public static class WorkOrdersModule
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", WorkOrdersDbContext.Schema)));
 
         mvc.Services.TryAddSingleton(TimeProvider.System);
+
+        // Diğer modüllerin iş emri açması / sorması (bkz. Contracts).
+        mvc.Services.AddScoped<WorkOrderRequests>();
+        mvc.Services.AddScoped<IWorkOrderRequests>(sp => sp.GetRequiredService<WorkOrderRequests>());
+        mvc.Services.AddScoped<IOpenWorkOrders>(sp => sp.GetRequiredService<WorkOrderRequests>());
 
         return mvc;
     }

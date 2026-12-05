@@ -1,4 +1,6 @@
+using Kcetas.Billing.Contracts;
 using Kcetas.Subscriptions.Domain;
+using Kcetas.WorkOrders.Contracts;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +15,7 @@ namespace Kcetas.Subscriptions.Features.ConsumptionPointStatusChanges;
 [ApiController]
 [Route("consumption-points/{id:guid}")]
 [Authorize]
-public class ConsumptionPointStatusController(SubscriptionsDbContext db, TimeProvider clock) : ControllerBase
+public class ConsumptionPointStatusController(SubscriptionsDbContext db, IOpenWorkOrders workOrders, IDebts debts, TimeProvider clock) : ControllerBase
 {
     [HttpPost("approve-connection")]
     public Task<IActionResult> ApproveConnection(Guid id, CancellationToken ct) =>
@@ -27,6 +29,17 @@ public class ConsumptionPointStatusController(SubscriptionsDbContext db, TimePro
         if (await db.Subscriptions.AnyAsync(x => x.ConsumptionPointId == id && x.Status != SubscriptionStatus.Terminated, ct))
         {
             return Conflict("The consumption point has an open subscription. Terminate it first.");
+        }
+
+        // 4.1.3: açık iş emri ve ödenmemiş (kapanış) fatura da kontrol edilir (WorkOrders ve Billing'e soru).
+        if (await workOrders.AnyOpenAtAsync(id, ct))
+        {
+            return Conflict("The consumption point has an open work order.");
+        }
+
+        if (await debts.HasUnpaidAtPointAsync(id, ct))
+        {
+            return Conflict("The consumption point has an unpaid invoice.");
         }
 
         return await Change(id, null, p => p.Close(), ct);

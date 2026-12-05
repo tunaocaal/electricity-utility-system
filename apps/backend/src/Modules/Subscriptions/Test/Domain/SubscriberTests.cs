@@ -72,4 +72,16 @@ public class SubscriberTests
         Assert.Throws<ArgumentException>(() =>
             Subscriber.CreateIndividual("A", "B", "10000000146", new Contact("0352 111 22 33", EmailConsent: true), UserId, Now));
     }
+
+    [Fact]
+    public void Protection_needs_a_reason()
+    {
+        var s = Subscriber.CreateIndividual("A", "B", "10000000146", Phone, UserId, Now);
+
+        Assert.Throws<ArgumentException>(() => s.SetProtection(DisconnectionProtection.Blocked, " ", Now));
+
+        s.SetProtection(DisconnectionProtection.ManualApproval, "Evde oksijen konsantratörü", Now);
+        Assert.Equal(DisconnectionProtection.ManualApproval, s.Protection);
+        Assert.Equal(Now, s.ProtectionChangedAt);
+    }
 }

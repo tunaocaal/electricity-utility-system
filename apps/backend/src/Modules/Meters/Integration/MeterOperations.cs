@@ -78,6 +78,15 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
             return await AddReading(meter, ReadingType.Disconnection, c.Reading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
         }, ct);
 
+    public Task<MeterOperationResult> RecordFinalReadingAsync(FinalReadingCommand c, CancellationToken ct) =>
+        Run(c.WorkOrderId, async () =>
+        {
+            var meter = await db.Meters.FirstOrDefaultAsync(x => x.ConsumptionPointId == c.ConsumptionPointId, ct);
+            if (meter is null) return new(MeterOperationStatus.NoMeterAtPoint);
+
+            return await AddReading(meter, ReadingType.Final, c.Reading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
+        }, ct);
+
     public async Task<MeterOperationResult> ResealAsync(Guid consumptionPointId, string sealNumber, CancellationToken ct)
     {
         var meter = await db.Meters.FirstOrDefaultAsync(x => x.ConsumptionPointId == consumptionPointId, ct);

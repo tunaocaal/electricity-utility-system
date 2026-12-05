@@ -41,6 +41,7 @@ public class WorkOrderActionsController(
     IMeterOperations meters,
     ISubscriptionPower power,
     IServiceCharges charges,
+    IClosingInvoices closingInvoices,
     TimeProvider clock) : ControllerBase
 {
     [HttpPost("assign")]
@@ -55,6 +56,12 @@ public class WorkOrderActionsController(
 
         return await Act(id, (w, _, now) => w.Assign(request.UserId!.Value, now), ct);
     }
+
+    // SAH-07: korumalı abonedeki kesmeyi saha amiri onaylar.
+    [HttpPost("approve")]
+    [Authorize(Policy = AuthPolicies.ManageWorkOrders)]
+    public Task<IActionResult> Approve(Guid id, CancellationToken ct) =>
+        Act(id, (w, user, now) => w.Approve(user, now), ct);
 
     [HttpPost("start")]
     public Task<IActionResult> Start(Guid id, CancellationToken ct) =>
@@ -147,6 +154,8 @@ public class WorkOrderActionsController(
 
             WorkOrderType.Reconnection => Reconnect(w, r, ct),
 
+            WorkOrderType.FinalReading => FinalReading(w, r, userId, now, ct),
+
             _ => throw new InvalidOperationException($"Unknown work order type {w.Type}.")
         };
 
@@ -173,6 +182,17 @@ public class WorkOrderActionsController(
         await charges.AddReconnectionFeeAsync(w.SubscriptionId!.Value, w.Id, ct);
 
         return seal;
+    }
+
+    // Son okuma (ABN-06): Final okuma (Meters) -> kapanış faturası (Billing, "hesaplandı", onay bekler).
+    // Fatura oluşmazsa (örn. zaten onay bekleyen fatura var) iş emri yine tamamlanır; fatura elle kesilebilir.
+    private async Task<MeterOperationResult> FinalReading(WorkOrder w, WorkOrderResult r, Guid userId, DateTimeOffset now, CancellationToken ct)
+    {
+        var reading = await meters.RecordFinalReadingAsync(new FinalReadingCommand(w.Id, w.ConsumptionPointId, r.FinalReading!.Value, now, userId), ct);
+        if (!reading.Succeeded) return reading;
+
+        await closingInvoices.CreateAsync(w.SubscriptionId!.Value, now, userId, ct);
+        return reading;
     }
 
     private IActionResult ValidationProblemFor(string field, string error)

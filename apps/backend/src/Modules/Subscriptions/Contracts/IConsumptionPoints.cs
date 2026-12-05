@@ -11,4 +11,6 @@ public interface IConsumptionPoints
 // OpenSubscriptionId / OpenSubscriptionStatus: noktadaki açık (feshedilmemiş) sözleşme; yoksa null.
 public sealed record ConsumptionPointInfo(
     Guid Id, string UniqueCode, int DistrictId, string Address, bool IsClosed,
-    Guid? OpenSubscriptionId = null, string? OpenSubscriptionStatus = null);
+    Guid? OpenSubscriptionId = null, string? OpenSubscriptionStatus = null,
+    // SAH-07: açık sözleşmenin abonesinin kesme koruması ("None" / "ManualApproval" / "Blocked").
+    string? SubscriberProtection = null);

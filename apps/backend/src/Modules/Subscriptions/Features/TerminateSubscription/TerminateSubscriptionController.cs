@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using Kcetas.Auth.Contracts;
 using Kcetas.Subscriptions.Domain;
+using Kcetas.WorkOrders.Contracts;
 using Kcetas.Subscriptions.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +17,7 @@ public sealed record TerminateSubscriptionRequest([Required] DateOnly? EndDate);
 [ApiController]
 [Route("subscriptions/{id:guid}/terminate")]
 [Authorize]
-public class TerminateSubscriptionController(SubscriptionsDbContext db, TimeProvider clock) : ControllerBase
+public class TerminateSubscriptionController(SubscriptionsDbContext db, IWorkOrderRequests workOrders, TimeProvider clock) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Terminate(Guid id, TerminateSubscriptionRequest request, CancellationToken ct)
@@ -51,6 +53,15 @@ public class TerminateSubscriptionController(SubscriptionsDbContext db, TimeProv
 
         await db.SaveChangesAsync(ct);
 
-        return Ok(await db.SubscriptionResponses().FirstAsync(x => x.Id == id, ct));
+        // ABN-06: kullanımdaki sözleşme bittiyse son okuma iş emri açılır (tamamlanınca kapanış faturası kesilir).
+        // Fesih kaydedildikten SONRA, ayrı modülde: iş emri açılamazsa fesih geri alınmaz, cevapta belirtilir.
+        Guid? finalReadingWorkOrderId = null;
+        if (wasInUse && User.GetUserId() is { } userId)
+        {
+            finalReadingWorkOrderId = await workOrders.RequestFinalReadingAsync(subscription.ConsumptionPointId, subscription.Id, userId, ct);
+        }
+
+        var response = await db.SubscriptionResponses().FirstAsync(x => x.Id == id, ct);
+        return Ok(new { Subscription = response, FinalReadingWorkOrderId = finalReadingWorkOrderId });
     }
 }

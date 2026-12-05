@@ -83,8 +83,14 @@ public class CreateWorkOrderController(
             return Conflict("The consumption point has no installed meter.");
         }
 
+        if (type == WorkOrderType.FinalReading)
+        {
+            return Conflict("Final reading work orders are opened automatically when a subscription is terminated.");
+        }
+
         // Kesme / açma (gereksinim 5.3): sözleşme ve borç kuralları (Billing'e soru).
         Guid? subscriptionId = null;
+        var requiresApproval = false;
 
         if (type == WorkOrderType.Disconnection)
         {
@@ -92,6 +98,14 @@ public class CreateWorkOrderController(
             {
                 return Conflict("Only an active subscription can be disconnected.");
             }
+
+            // SAH-07: korumalı abone.
+            if (point.SubscriberProtection == "Blocked")
+            {
+                return Conflict("The subscriber is protected from disconnection.");
+            }
+
+            requiresApproval = point.SubscriberProtection == "ManualApproval";
 
             // SAH-01: açık borç + kesme uyarısı + bekleme süresi.
             var debt = await debts.GetAsync(point.OpenSubscriptionId!.Value, ct);
@@ -128,7 +142,7 @@ public class CreateWorkOrderController(
 
         var workOrder = WorkOrder.Create(
             type, pointId, request.Priority, request.Reason, request.Description, request.PlannedDate,
-            userId, clock.GetUtcNow(), subscriptionId);
+            userId, clock.GetUtcNow(), subscriptionId, requiresApproval);
 
         db.WorkOrders.Add(workOrder);
 

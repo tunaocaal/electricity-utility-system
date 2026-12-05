@@ -29,6 +29,11 @@ public sealed class WorkOrder
     public string? Description { get; private set; }
     public DateOnly? PlannedDate { get; private set; }
 
+    // SAH-07: korumalı abonede kesme, saha amiri onaylamadan atanamaz.
+    public bool RequiresApproval { get; private set; }
+    public DateTimeOffset? ApprovedAt { get; private set; }
+    public Guid? ApprovedByUserId { get; private set; }
+
     // Atanan saha personeli (Auth modülündeki kullanıcı).
     public Guid? AssignedToUserId { get; private set; }
 
@@ -55,6 +60,9 @@ public sealed class WorkOrder
 
     public static bool IsPowerOperation(WorkOrderType type) => type is WorkOrderType.Disconnection or WorkOrderType.Reconnection;
 
+    // Sözleşmeye bağlı iş emirleri (kesme, açma, son okuma).
+    public static bool NeedsSubscription(WorkOrderType type) => IsPowerOperation(type) || type == WorkOrderType.FinalReading;
+
     public bool IsOpen => Status is WorkOrderStatus.Open or WorkOrderStatus.Assigned or WorkOrderStatus.InProgress;
 
     public static WorkOrder Create(
@@ -66,11 +74,12 @@ public sealed class WorkOrder
         DateOnly? plannedDate,
         Guid createdByUserId,
         DateTimeOffset now,
-        Guid? subscriptionId = null)
+        Guid? subscriptionId = null,
+        bool requiresApproval = false)
     {
         if (!Enum.IsDefined(type)) throw new ArgumentOutOfRangeException(nameof(type));
-        if (IsPowerOperation(type) && subscriptionId is null)
-            throw new ArgumentException("Disconnection and reconnection need the subscription.", nameof(subscriptionId));
+        if (NeedsSubscription(type) && subscriptionId is null)
+            throw new ArgumentException($"A {type} work order needs the subscription.", nameof(subscriptionId));
         if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
         if (consumptionPointId == Guid.Empty) throw new ArgumentException("Consumption point is required.", nameof(consumptionPointId));
         if (createdByUserId == Guid.Empty) throw new ArgumentException("Creator is required.", nameof(createdByUserId));
@@ -96,6 +105,7 @@ public sealed class WorkOrder
             Priority = priority,
             ConsumptionPointId = consumptionPointId,
             SubscriptionId = subscriptionId,
+            RequiresApproval = requiresApproval,
             Reason = reason,
             Description = description,
             PlannedDate = plannedDate,
@@ -110,9 +120,25 @@ public sealed class WorkOrder
         if (userId == Guid.Empty) throw new ArgumentException("Assignee is required.", nameof(userId));
         Ensure("assign", WorkOrderStatus.Open, WorkOrderStatus.Assigned);
 
+        if (RequiresApproval && ApprovedAt is null)
+        {
+            throw new InvalidOperationException("This work order needs a supervisor's approval before it can be assigned.");
+        }
+
         AssignedToUserId = userId;
         AssignedAt = now;
         Status = WorkOrderStatus.Assigned;
+    }
+
+    // SAH-07 onayı (saha amiri). Onay gerekmiyorsa ya da zaten verildiyse hata.
+    public void Approve(Guid userId, DateTimeOffset now)
+    {
+        if (!RequiresApproval) throw new InvalidOperationException("This work order does not need an approval.");
+        if (ApprovedAt is not null) throw new InvalidOperationException("This work order is already approved.");
+        Ensure("approve", WorkOrderStatus.Open);
+
+        ApprovedAt = now;
+        ApprovedByUserId = userId;
     }
 
     // Atanan personel sahaya çıktı.
@@ -146,8 +172,8 @@ public sealed class WorkOrder
         Require(!needsFinal || r.FinalReading is not null, nameof(r.FinalReading), "Final reading of the removed meter is required.");
         Require(!needsFinal || !string.IsNullOrWhiteSpace(r.ReportNumber), nameof(r.ReportNumber), "Report (tutanak) number is required.");
 
-        // SAH-03: kesmede kesme endeksi zorunlu (FinalReading alanına girilir).
-        Require(Type != WorkOrderType.Disconnection || r.FinalReading is not null, nameof(r.FinalReading), "Disconnection reading is required.");
+        // SAH-03: kesmede kesme endeksi zorunlu; son okuma iş emrinde de son endeks (ikisi de FinalReading alanına girilir).
+        Require(Type is not (WorkOrderType.Disconnection or WorkOrderType.FinalReading) || r.FinalReading is not null, nameof(r.FinalReading), "The reading is required.");
 
         Require(needsNewMeter || r.NewMeterId is null, nameof(r.NewMeterId), "A removal has no new meter.");
         Require(r.InitialReading is null or >= 0, nameof(r.InitialReading), "Reading cannot be negative.");

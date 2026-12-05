@@ -36,4 +36,5 @@ public static class AuthPolicies
     public const string ManageIntegrations = "ManageIntegrations";
     public const string ViewAuditLog = "ViewAuditLog";
     public const string ViewReports = "ViewReports";
+    public const string ManageSubscriberProtection = "ManageSubscriberProtection";   // SAH-07 kesme koruması
 }

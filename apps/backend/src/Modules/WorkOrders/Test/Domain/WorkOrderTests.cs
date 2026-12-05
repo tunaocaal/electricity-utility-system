@@ -163,4 +163,31 @@ public class WorkOrderTests
 
         Assert.Equal([nameof(WorkOrderResult.SealNumber)], w.ValidateResult(new WorkOrderResult()).Select(e => e.Field));
     }
+
+    [Fact]
+    public void A_protected_disconnection_cannot_be_assigned_before_approval()
+    {
+        var w = WorkOrder.Create(WorkOrderType.Disconnection, Point, WorkOrderPriority.High, null, null, null, Creator, Now,
+            Guid.CreateVersion7(), requiresApproval: true);
+
+        Assert.Throws<InvalidOperationException>(() => w.Assign(Tech, Now));
+
+        w.Approve(Creator, Now);
+        w.Assign(Tech, Now);
+        Assert.Equal(WorkOrderStatus.Assigned, w.Status);
+        Assert.Throws<InvalidOperationException>(() => w.Approve(Creator, Now));
+    }
+
+    [Fact]
+    public void A_final_reading_needs_the_subscription_and_the_reading()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            WorkOrder.Create(WorkOrderType.FinalReading, Point, WorkOrderPriority.High, null, null, null, Creator, Now));
+
+        var w = WorkOrder.Create(WorkOrderType.FinalReading, Point, WorkOrderPriority.High, null, null, null, Creator, Now, Guid.CreateVersion7());
+        w.Assign(Tech, Now);
+        w.Start(Tech, Now);
+
+        Assert.Equal([nameof(WorkOrderResult.FinalReading)], w.ValidateResult(new WorkOrderResult()).Select(e => e.Field));
+    }
 }

@@ -88,6 +88,7 @@ public static class AuthModule
             Policy(AuthPolicies.ManageTariffs, UserRole.BillingSpecialist);
             Policy(AuthPolicies.ManageIntegrations, UserRole.IntegrationAdmin);
             Policy(AuthPolicies.ViewAuditLog, UserRole.Auditor);
+            Policy(AuthPolicies.ManageSubscriberProtection, UserRole.ContractOfficer);
             Policy(AuthPolicies.ViewReports, UserRole.Auditor, UserRole.BillingSpecialist, UserRole.FieldSupervisor, UserRole.IntegrationAdmin);
         });
 

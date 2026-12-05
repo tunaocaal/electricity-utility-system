@@ -21,6 +21,8 @@ public sealed record SubscriberResponse(
     bool EmailConsent,
     bool IsMasked,
     bool IsSynthetic,
+    DisconnectionProtection Protection,
+    string? ProtectionReason,
     DateTimeOffset CreatedAt,
     Guid CreatedByUserId)
 {
@@ -38,7 +40,7 @@ public sealed record SubscriberResponse(
             mask ? PersonalDataMask.Phone(s.Phone) : s.Phone,
             mask ? PersonalDataMask.Email(s.Email) : s.Email,
             mask ? PersonalDataMask.Text(s.MailingAddress) : s.MailingAddress,
-            s.SmsConsent, s.EmailConsent, mask, s.IsSynthetic,
+            s.SmsConsent, s.EmailConsent, mask, s.IsSynthetic, s.Protection, s.ProtectionReason,
             s.CreatedAt, s.CreatedByUserId);
     }
 }

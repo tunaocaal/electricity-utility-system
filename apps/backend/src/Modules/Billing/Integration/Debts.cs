@@ -36,4 +36,8 @@ internal sealed class Debts(BillingDbContext db, TimeProvider clock) : IDebts
             ? new DebtStatus(amount, overdue.Count, warning, allowedFrom, true, null)
             : new DebtStatus(amount, overdue.Count, warning, allowedFrom, false, $"The waiting period after the warning ends on {allowedFrom:yyyy-MM-dd}.");
     }
+
+    public Task<bool> HasUnpaidAtPointAsync(Guid consumptionPointId, CancellationToken ct) =>
+        db.Invoices.AnyAsync(x => x.ConsumptionPointId == consumptionPointId && x.Status == InvoiceStatus.Approved
+                                  && x.PaymentStatus != PaymentStatus.Paid, ct);
 }

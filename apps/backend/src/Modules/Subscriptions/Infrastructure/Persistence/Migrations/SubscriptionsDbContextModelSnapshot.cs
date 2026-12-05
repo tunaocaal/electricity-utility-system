@@ -185,6 +185,21 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("phone");
 
+                    b.Property<string>("Protection")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("protection");
+
+                    b.Property<DateTimeOffset?>("ProtectionChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("protection_changed_at");
+
+                    b.Property<string>("ProtectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("protection_reason");
+
                     b.Property<bool>("SmsConsent")
                         .HasColumnType("boolean")
                         .HasColumnName("sms_consent");
