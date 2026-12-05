@@ -40,7 +40,10 @@ public sealed record SubscriberResponse(
             mask ? PersonalDataMask.Phone(s.Phone) : s.Phone,
             mask ? PersonalDataMask.Email(s.Email) : s.Email,
             mask ? PersonalDataMask.Text(s.MailingAddress) : s.MailingAddress,
-            s.SmsConsent, s.EmailConsent, mask, s.IsSynthetic, s.Protection, s.ProtectionReason,
+            s.SmsConsent, s.EmailConsent, mask, s.IsSynthetic, s.Protection,
+            // Koruma gerekçesi sağlık bilgisi içerebilir (KVKK'da özel nitelikli veri): yetkisi olmayana gizli.
+            // Koruma DÜZEYİ ise görünür kalır; saha / faturalama kesme kararında bunu bilmeli.
+            mask ? PersonalDataMask.Text(s.ProtectionReason) : s.ProtectionReason,
             s.CreatedAt, s.CreatedByUserId);
     }
 }
