@@ -1,4 +1,5 @@
 using DotNetEnv;
+using Kcetas.Auth;
 using Kcetas.Locations;
 using Scalar.AspNetCore;
 
@@ -13,6 +14,7 @@ var connectionString = PostgresConnectionString.FromConfiguration(builder.Config
 
 builder.Services
     .AddControllers()
+    .AddAuthModule(connectionString)
     .AddLocationsModule(connectionString);
 
 builder.Services.AddOpenApi();

@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Modules\Locations\Kcetas.Locations.csproj" />
+    <ProjectReference Include="..\Modules\Auth\Kcetas.Auth.csproj" />
   </ItemGroup>
 
 </Project>
