@@ -23,6 +23,9 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("consumption_point_code_seq")
+                .StartsAt(1000000001L);
+
             modelBuilder.HasSequence("subscription_number_seq")
                 .StartsAt(100001L);
 
@@ -66,11 +69,35 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("district_id");
 
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("latitude");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("longitude");
+
                     b.Property<string>("Neighborhood")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("neighborhood");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("UniqueCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unique_code")
+                        .HasDefaultValueSql("nextval('subscriptions.consumption_point_code_seq')::text");
 
                     b.Property<string>("UnitNo")
                         .HasMaxLength(20)
@@ -80,6 +107,9 @@ namespace Kcetas.Subscriptions.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DistrictId");
+
+                    b.HasIndex("UniqueCode")
+                        .IsUnique();
 
                     b.ToTable("consumption_points", "subscriptions");
                 });

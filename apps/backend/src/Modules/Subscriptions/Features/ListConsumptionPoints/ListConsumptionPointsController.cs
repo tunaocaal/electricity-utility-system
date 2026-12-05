@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kcetas.Subscriptions.Features.ListConsumptionPoints;
 
-// GET /consumption-points?districtId=3807&consumerGroup=Residential&page=1&pageSize=20
+// GET /consumption-points?districtId=3807&consumerGroup=Residential&status=Active&uniqueCode=...&page=1&pageSize=20
 [ApiController]
 [Route("consumption-points")]
 [Authorize]
@@ -19,6 +19,8 @@ public class ListConsumptionPointsController(SubscriptionsDbContext db) : Contro
     public async Task<IActionResult> List(
         [FromQuery] int? districtId,
         [FromQuery] ConsumerGroup? consumerGroup,
+        [FromQuery] ConsumptionPointStatus? status,
+        [FromQuery, MaxLength(ConsumptionPoint.UniqueCodeMaxLength)] string? uniqueCode,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, MaxPageSize)] int pageSize = 20,
         CancellationToken ct = default)
@@ -33,6 +35,17 @@ public class ListConsumptionPointsController(SubscriptionsDbContext db) : Contro
         if (consumerGroup is not null)
         {
             query = query.Where(x => x.ConsumerGroup == consumerGroup);
+        }
+
+        if (status is not null)
+        {
+            query = query.Where(x => x.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(uniqueCode))
+        {
+            var code = uniqueCode.Trim().ToUpperInvariant();
+            query = query.Where(x => x.UniqueCode == code);
         }
 
         var total = await query.CountAsync(ct);

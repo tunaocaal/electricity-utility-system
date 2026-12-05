@@ -38,6 +38,11 @@ public class TerminateSubscriptionController(SubscriptionsDbContext db, TimeProv
         }
 
         subscription.Terminate(request.EndDate.Value, clock.GetUtcNow());
+
+        // Nokta "pasif"e düşer (yeni sözleşme bekler). Sözleşmeyle aynı transaction'da.
+        var point = await db.ConsumptionPoints.FirstAsync(x => x.Id == subscription.ConsumptionPointId, ct);
+        point.Deactivate();
+
         await db.SaveChangesAsync(ct);
 
         return Ok(await db.SubscriptionResponses().FirstAsync(x => x.Id == id, ct));

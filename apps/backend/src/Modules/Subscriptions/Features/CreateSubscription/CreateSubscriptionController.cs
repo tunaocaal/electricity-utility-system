@@ -38,7 +38,10 @@ public class CreateSubscriptionController(SubscriptionsDbContext db, TimeProvide
             ModelState.AddModelError(nameof(request.SubscriberId), "Subscriber not found.");
         }
 
-        if (!await db.ConsumptionPoints.AnyAsync(x => x.Id == pointId, ct))
+        // Durumu değiştireceğimiz için takip edilen (tracked) nesne olarak yüklüyoruz.
+        var point = await db.ConsumptionPoints.FirstOrDefaultAsync(x => x.Id == pointId, ct);
+
+        if (point is null)
         {
             ModelState.AddModelError(nameof(request.ConsumptionPointId), "Consumption point not found.");
         }
@@ -53,10 +56,20 @@ public class CreateSubscriptionController(SubscriptionsDbContext db, TimeProvide
             return Conflict("This consumption point already has an active subscription. Terminate it first.");
         }
 
+        // Gereksinim 3.1: sözleşme için nokta "bağlanabilir" (ya da önceki sözleşmesi bitmiş, pasif) olmalı.
+        if (!point!.CanStartSubscription)
+        {
+            return Conflict($"A subscription cannot be started while the consumption point is {point.Status}.");
+        }
+
         var subscription = Subscription.Create(
             subscriberId, pointId, request.StartDate!.Value, request.SecurityDeposit, userId, clock.GetUtcNow());
 
         db.Subscriptions.Add(subscription);
+
+        // Aynı DbContext: sözleşme + noktanın durumu TEK SaveChanges'te, yani tek transaction'da yazılır;
+        // biri olup diğeri olmaz durumu yok.
+        point.Activate();
 
         try
         {

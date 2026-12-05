@@ -15,6 +15,9 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
     // isteklerde bile iki sözleşme aynı numarayı almaz.
     public const string SubscriptionNumberSequence = "subscription_number_seq";
 
+    // Dışarıdan tekil kod gelmezse kullanılacak sıra (1000000001, 1000000002...).
+    public const string UniqueCodeSequence = "consumption_point_code_seq";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -22,6 +25,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
         modelBuilder.HasDefaultSchema(Schema);
 
         modelBuilder.HasSequence<long>(SubscriptionNumberSequence).StartsAt(100_001);
+        modelBuilder.HasSequence<long>(UniqueCodeSequence).StartsAt(1_000_000_001);
 
         modelBuilder.Entity<ConsumptionPoint>(entity =>
         {
@@ -30,11 +34,20 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.HasKey(x => x.Id);
 
             entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            // Değer verilmediyse (null) EF Core kolonu INSERT'e koymaz, veritabanı varsayılanı (sequence) çalışır;
+            // verildiyse o yazılır. Her iki durumda da INSERT sonrası değer nesneye okunur.
+            entity.Property(x => x.UniqueCode).HasColumnName("unique_code").HasMaxLength(ConsumptionPoint.UniqueCodeMaxLength)
+                .HasDefaultValueSql($"nextval('{Schema}.{UniqueCodeSequence}')::text")
+                .ValueGeneratedOnAdd();
+            entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.DistrictId).HasColumnName("district_id");
             entity.Property(x => x.Neighborhood).HasColumnName("neighborhood").HasMaxLength(ConsumptionPoint.NeighborhoodMaxLength).IsRequired();
             entity.Property(x => x.BuildingNo).HasColumnName("building_no").HasMaxLength(ConsumptionPoint.BuildingNoMaxLength);
             entity.Property(x => x.UnitNo).HasColumnName("unit_no").HasMaxLength(ConsumptionPoint.UnitNoMaxLength);
             entity.Property(x => x.AddressLine).HasColumnName("address_line").HasMaxLength(ConsumptionPoint.AddressLineMaxLength).IsRequired();
+            // 6 ondalık hane ≈ 10 cm hassasiyet.
+            entity.Property(x => x.Latitude).HasColumnName("latitude").HasPrecision(9, 6);
+            entity.Property(x => x.Longitude).HasColumnName("longitude").HasPrecision(9, 6);
             entity.Property(x => x.ConnectionPowerKw).HasColumnName("connection_power_kw").HasPrecision(10, 2);
             entity.Property(x => x.ConsumerGroup).HasColumnName("consumer_group").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
@@ -42,6 +55,9 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
 
             // Liste ilçeye göre filtrelenir (?districtId=3807).
             entity.HasIndex(x => x.DistrictId);
+
+            // Tekil kod sistem genelinde benzersiz (gereksinim 4.1.3).
+            entity.HasIndex(x => x.UniqueCode).IsUnique();
         });
 
         modelBuilder.Entity<Subscriber>(entity =>
