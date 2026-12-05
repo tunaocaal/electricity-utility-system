@@ -1,4 +1,14 @@
+using System.ComponentModel.DataAnnotations;
+using Kcetas.Auth.Domain;
+
 namespace Kcetas.Auth.Features.Register;
 
 // POST /auth/register isteğinin gövdesi (JSON): { "email": "...", "password": "..." }
-public sealed record RegisterRequest(string Email, string Password);
+// Attribute'lar [ApiController] tarafından otomatik kontrol edilir: kural bozulursa
+// controller metodu hiç çalışmaz, alan alan hata listesiyle 400 döner.
+public sealed record RegisterRequest(
+    [Required, EmailAddress, MaxLength(User.EmailMaxLength)]
+    string Email,
+
+    [Required, MinLength(PasswordRules.MinLength), MaxLength(PasswordRules.MaxLength)]
+    string Password);

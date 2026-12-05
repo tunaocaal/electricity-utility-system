@@ -18,11 +18,7 @@ public class LoginController(
     [HttpPost]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
-        {
-            return BadRequest("Email and password are required.");
-        }
-
+        // Boş/hatalı alanları buraya gelmeden [ApiController] reddetti (bkz. Request attribute'ları).
         var email = request.Email.Trim().ToLowerInvariant();
 
         var user = await db.Users.FirstOrDefaultAsync(x => x.Email == email, ct);

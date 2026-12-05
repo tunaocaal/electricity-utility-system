@@ -17,12 +17,7 @@ public class RegisterController(
     [HttpPost]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
-        // Şimdilik en temel kontrol; ayrıntılı doğrulama (format, uzunluk...) sonraki adımlarda.
-        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
-        {
-            return BadRequest("Email and password are required.");
-        }
-
+        // Boş/hatalı alanları buraya gelmeden [ApiController] reddetti (bkz. Request attribute'ları).
         var email = request.Email.Trim().ToLowerInvariant();
 
         if (await db.Users.AnyAsync(x => x.Email == email, ct))
