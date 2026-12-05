@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using DotNetEnv;
 using Kcetas.Auth;
 using Kcetas.Locations;
+using Kcetas.Meters;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
@@ -19,7 +20,8 @@ builder.Services
     // Enum'lar JSON'da sayı değil adıyla: "role": "Admin" (0 değil).
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .AddAuthModule(builder.Configuration, connectionString)
-    .AddLocationsModule(connectionString);
+    .AddLocationsModule(connectionString)
+    .AddMetersModule(connectionString);
 
 builder.Services.AddOpenApi(options =>
 {

@@ -13,4 +13,9 @@
     <Project Path="src/Modules/Locations/Kcetas.Locations.csproj" />
     <Project Path="src/Modules/Locations/Test/Kcetas.Locations.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Meters/">
+    <Project Path="src/Modules/Meters/Contracts/Kcetas.Meters.Contracts.csproj" />
+    <Project Path="src/Modules/Meters/Kcetas.Meters.csproj" />
+    <Project Path="src/Modules/Meters/Test/Kcetas.Meters.Tests.csproj" />
+  </Folder>
 </Solution>

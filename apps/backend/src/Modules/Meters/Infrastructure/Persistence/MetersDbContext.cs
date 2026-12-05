@@ -1,0 +1,42 @@
+using Kcetas.Meters.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kcetas.Meters.Infrastructure.Persistence;
+
+public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbContext(options)
+{
+    public const string Schema = "meters";
+
+    public DbSet<Meter> Meters => Set<Meter>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.HasDefaultSchema(Schema);
+
+        modelBuilder.Entity<Meter>(entity =>
+        {
+            entity.ToTable("meters");
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.SerialNumber).HasColumnName("serial_number").HasMaxLength(Meter.SerialNumberMaxLength).IsRequired();
+            entity.Property(x => x.Brand).HasColumnName("brand").HasMaxLength(Meter.BrandMaxLength);
+            entity.Property(x => x.Model).HasColumnName("model").HasMaxLength(Meter.ModelMaxLength);
+            entity.Property(x => x.ManufactureYear).HasColumnName("manufacture_year");
+            entity.Property(x => x.Phase).HasColumnName("phase").HasConversion<string>().HasMaxLength(20);
+            // decimal için hassasiyet: toplam 10 basamak, 4'ü virgülden sonra (örn. 120.0000).
+            entity.Property(x => x.Multiplier).HasColumnName("multiplier").HasPrecision(10, 4);
+            entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
+
+            entity.HasIndex(x => x.SerialNumber).IsUnique();
+
+            // Listeyi duruma göre filtreleyeceğiz (?status=InStock).
+            entity.HasIndex(x => x.Status);
+        });
+    }
+}
