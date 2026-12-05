@@ -31,6 +31,7 @@ public class WorkOrdersDbContext(DbContextOptions<WorkOrdersDbContext> options) 
             entity.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Priority).HasColumnName("priority").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
+            entity.Property(x => x.SubscriptionId).HasColumnName("subscription_id");
             entity.Property(x => x.Reason).HasColumnName("reason").HasConversion<string>().HasMaxLength(30);
             entity.Property(x => x.Description).HasColumnName("description").HasMaxLength(WorkOrder.DescriptionMaxLength);
             entity.Property(x => x.PlannedDate).HasColumnName("planned_date");

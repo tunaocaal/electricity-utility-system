@@ -58,7 +58,7 @@ public class InvoiceTests
     private static readonly InvoiceSubject Subject = new(Guid.CreateVersion7(), 100001, Guid.CreateVersion7(), "Ayşe Yılmaz", Guid.CreateVersion7(), "1000000001");
 
     private static Invoice New() => Invoice.Create(
-        Subject, Now.AddDays(-30), Now, 150m, [Guid.CreateVersion7(), Guid.CreateVersion7()], Tariff,
+        Subject, Now.AddDays(-30), Now, 150m, [Guid.CreateVersion7(), Guid.CreateVersion7()], Tariff, [],
         new DateOnly(2026, 12, 5), 15, Guid.CreateVersion7(), Now);
 
     [Fact]
@@ -76,8 +76,8 @@ public class InvoiceTests
     [Fact]
     public void It_needs_readings_and_a_real_period()
     {
-        Assert.Throws<ArgumentException>(() => Invoice.Create(Subject, Now, Now, 1, [Guid.CreateVersion7()], Tariff, new DateOnly(2026, 12, 5), 15, Guid.Empty, Now));
-        Assert.Throws<ArgumentException>(() => Invoice.Create(Subject, Now.AddDays(-1), Now, 1, [], Tariff, new DateOnly(2026, 12, 5), 15, Guid.Empty, Now));
+        Assert.Throws<ArgumentException>(() => Invoice.Create(Subject, Now, Now, 1, [Guid.CreateVersion7()], Tariff, [], new DateOnly(2026, 12, 5), 15, Guid.Empty, Now));
+        Assert.Throws<ArgumentException>(() => Invoice.Create(Subject, Now.AddDays(-1), Now, 1, [], Tariff, [], new DateOnly(2026, 12, 5), 15, Guid.Empty, Now));
     }
 
     [Fact]

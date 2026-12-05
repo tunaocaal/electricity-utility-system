@@ -21,6 +21,9 @@ public sealed class WorkOrder
     // Subscriptions modülündeki tüketim noktası (FK yok, IConsumptionPoints ile kontrol edildi).
     public Guid ConsumptionPointId { get; private set; }
 
+    // Kesme / açmada etkilenen sözleşme (oluştururken noktanın açık sözleşmesi).
+    public Guid? SubscriptionId { get; private set; }
+
     // Değişim / sökme nedeni (bağlamada yok).
     public WorkOrderReason? Reason { get; private set; }
     public string? Description { get; private set; }
@@ -48,6 +51,10 @@ public sealed class WorkOrder
 
     private WorkOrder() { }
 
+    public static bool NeedsReason(WorkOrderType type) => type is WorkOrderType.MeterReplacement or WorkOrderType.MeterRemoval;
+
+    public static bool IsPowerOperation(WorkOrderType type) => type is WorkOrderType.Disconnection or WorkOrderType.Reconnection;
+
     public bool IsOpen => Status is WorkOrderStatus.Open or WorkOrderStatus.Assigned or WorkOrderStatus.InProgress;
 
     public static WorkOrder Create(
@@ -58,17 +65,20 @@ public sealed class WorkOrder
         string? description,
         DateOnly? plannedDate,
         Guid createdByUserId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? subscriptionId = null)
     {
         if (!Enum.IsDefined(type)) throw new ArgumentOutOfRangeException(nameof(type));
+        if (IsPowerOperation(type) && subscriptionId is null)
+            throw new ArgumentException("Disconnection and reconnection need the subscription.", nameof(subscriptionId));
         if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
         if (consumptionPointId == Guid.Empty) throw new ArgumentException("Consumption point is required.", nameof(consumptionPointId));
         if (createdByUserId == Guid.Empty) throw new ArgumentException("Creator is required.", nameof(createdByUserId));
 
-        // Değişim ve sökmede neden zorunlu; bağlamada anlamsız.
-        if (type == WorkOrderType.MeterInstallation && reason is not null)
-            throw new ArgumentException("An installation has no reason.", nameof(reason));
-        if (type != WorkOrderType.MeterInstallation && reason is null)
+        // Değişim ve sökmede neden zorunlu; diğerlerinde (bağlama, kesme, açma) yok.
+        if (!NeedsReason(type) && reason is not null)
+            throw new ArgumentException($"A {type} has no reason.", nameof(reason));
+        if (NeedsReason(type) && reason is null)
             throw new ArgumentException("A reason is required for replacement and removal.", nameof(reason));
         if (reason is not null && !Enum.IsDefined(reason.Value))
             throw new ArgumentOutOfRangeException(nameof(reason));
@@ -85,6 +95,7 @@ public sealed class WorkOrder
             Status = WorkOrderStatus.Open,
             Priority = priority,
             ConsumptionPointId = consumptionPointId,
+            SubscriptionId = subscriptionId,
             Reason = reason,
             Description = description,
             PlannedDate = plannedDate,
@@ -127,12 +138,16 @@ public sealed class WorkOrder
 
         var needsNewMeter = Type is WorkOrderType.MeterInstallation or WorkOrderType.MeterReplacement;
         var needsFinal = Type is WorkOrderType.MeterReplacement or WorkOrderType.MeterRemoval;
+        var needsSeal = needsNewMeter || IsPowerOperation(Type);
 
         Require(!needsNewMeter || r.NewMeterId is not null && r.NewMeterId != Guid.Empty, nameof(r.NewMeterId), "New meter is required.");
-        Require(!needsNewMeter || !string.IsNullOrWhiteSpace(r.SealNumber), nameof(r.SealNumber), "Seal number is required.");
+        Require(!needsSeal || !string.IsNullOrWhiteSpace(r.SealNumber), nameof(r.SealNumber), "Seal number is required.");
         Require(!needsNewMeter || r.InitialReading is not null, nameof(r.InitialReading), "Initial reading of the new meter is required.");
         Require(!needsFinal || r.FinalReading is not null, nameof(r.FinalReading), "Final reading of the removed meter is required.");
         Require(!needsFinal || !string.IsNullOrWhiteSpace(r.ReportNumber), nameof(r.ReportNumber), "Report (tutanak) number is required.");
+
+        // SAH-03: kesmede kesme endeksi zorunlu (FinalReading alanına girilir).
+        Require(Type != WorkOrderType.Disconnection || r.FinalReading is not null, nameof(r.FinalReading), "Disconnection reading is required.");
 
         Require(needsNewMeter || r.NewMeterId is null, nameof(r.NewMeterId), "A removal has no new meter.");
         Require(r.InitialReading is null or >= 0, nameof(r.InitialReading), "Reading cannot be negative.");

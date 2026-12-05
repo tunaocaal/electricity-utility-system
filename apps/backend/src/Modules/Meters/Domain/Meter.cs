@@ -123,6 +123,16 @@ public sealed class Meter
         SealNumber = sealNumber;
     }
 
+    // Takılı sayaca yeni mühür (kesme / açma işlemlerinde).
+    public void Reseal(string sealNumber)
+    {
+        if (Status != MeterStatus.Installed) throw new InvalidOperationException("Only an installed meter can be sealed.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(sealNumber);
+        sealNumber = sealNumber.Trim().ToUpperInvariant();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(sealNumber.Length, SealNumberMaxLength, nameof(sealNumber));
+        SealNumber = sealNumber;
+    }
+
     // Takılı sayacı sök. Sökülen sayaç depoya değil "Removed" durumuna geçer
     // (test/kontrol edilmeden yeniden takılmasın).
     public void Remove()

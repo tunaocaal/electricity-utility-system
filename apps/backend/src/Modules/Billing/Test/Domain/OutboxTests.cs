@@ -12,7 +12,7 @@ public class OutboxTests
     private static Invoice Approved(bool corporate)
     {
         var subject = new InvoiceSubject(Guid.CreateVersion7(), 100001, Guid.CreateVersion7(), "X", Guid.CreateVersion7(), "1000000001", corporate);
-        var invoice = Invoice.Create(subject, Now.AddDays(-30), Now, 150m, [Guid.CreateVersion7()], Tariff, new DateOnly(2026, 12, 5), 15, Guid.Empty, Now);
+        var invoice = Invoice.Create(subject, Now.AddDays(-30), Now, 150m, [Guid.CreateVersion7()], Tariff, [], new DateOnly(2026, 12, 5), 15, Guid.Empty, Now);
         invoice.Approve(Guid.CreateVersion7(), Now);
         return invoice;
     }

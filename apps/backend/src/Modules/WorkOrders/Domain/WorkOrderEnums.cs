@@ -1,11 +1,13 @@
 namespace Kcetas.WorkOrders.Domain;
 
-// İş emri tipi. Kesme / açma (borç akışına bağlı) açma-kesme aşamasında eklenecek.
+// İş emri tipi.
 public enum WorkOrderType
 {
     MeterInstallation,  // sayaç bağlama
     MeterReplacement,   // sayaç değişimi
-    MeterRemoval        // sayaç sökme
+    MeterRemoval,       // sayaç sökme
+    Disconnection,      // borçtan kesme (5.3)
+    Reconnection        // ödeme sonrası açma (5.3)
 }
 
 // Durum makinesi (gereksinim 3.1):

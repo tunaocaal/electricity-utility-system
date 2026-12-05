@@ -5,6 +5,7 @@ using Kcetas.Auth;
 using Kcetas.Billing;
 using Kcetas.Locations;
 using Kcetas.Meters;
+using Kcetas.Notifications;
 using Kcetas.Subscriptions;
 using Kcetas.WorkOrders;
 using Microsoft.OpenApi;
@@ -29,6 +30,7 @@ builder.Services
     .AddSubscriptionsModule(connectionString)
     .AddWorkOrdersModule(connectionString)
     .AddBillingModule(connectionString)
+    .AddNotificationsModule(connectionString)
     .AddAuditModule(connectionString);
 
 builder.Services.AddOpenApi(options =>

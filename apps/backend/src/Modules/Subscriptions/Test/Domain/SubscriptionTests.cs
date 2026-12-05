@@ -101,4 +101,25 @@ public class SubscriptionTests
 
         Assert.Throws<InvalidOperationException>(() => s.Terminate(Start, Now));
     }
+
+    [Fact]
+    public void Suspend_and_resume_are_idempotent()
+    {
+        var s = Active();
+
+        s.Suspend(Now);
+        s.Suspend(Now);
+        Assert.Equal(SubscriptionStatus.Suspended, s.Status);
+
+        s.Resume();
+        s.Resume();
+        Assert.Equal(SubscriptionStatus.Active, s.Status);
+        Assert.Null(s.SuspendedAt);
+    }
+
+    [Fact]
+    public void A_pending_subscription_cannot_be_suspended()
+    {
+        Assert.Throws<InvalidOperationException>(() => New().Suspend(Now));
+    }
 }

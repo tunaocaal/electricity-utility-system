@@ -52,6 +52,7 @@ public sealed class Subscription
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid CreatedByUserId { get; private set; }
     public DateTimeOffset? TerminatedAt { get; private set; }
+    public DateTimeOffset? SuspendedAt { get; private set; }
 
     private Subscription() { }
 
@@ -123,6 +124,24 @@ public sealed class Subscription
         StartMeterId = meterId;
         StartReadingId = readingId;
         StartReadingValue = readingValue;
+    }
+
+    // Borçtan kesme sonrası askıya al. Zaten askıdaysa bir şey yapmaz (idempotent).
+    public void Suspend(DateTimeOffset now)
+    {
+        if (Status == SubscriptionStatus.Suspended) return;
+        Ensure(SubscriptionStatus.Active, "suspend");
+        Status = SubscriptionStatus.Suspended;
+        SuspendedAt = now;
+    }
+
+    // Açma sonrası tekrar aktif. Zaten aktifse bir şey yapmaz (idempotent).
+    public void Resume()
+    {
+        if (Status == SubscriptionStatus.Active) return;
+        Ensure(SubscriptionStatus.Suspended, "resume");
+        Status = SubscriptionStatus.Active;
+        SuspendedAt = null;
     }
 
     // Fesih. Henüz aktifleşmemiş sözleşme de feshedilebilir (vazgeçildi).

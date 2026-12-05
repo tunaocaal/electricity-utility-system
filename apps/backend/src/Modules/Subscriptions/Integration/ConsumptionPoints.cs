@@ -13,7 +13,9 @@ internal sealed class ConsumptionPoints(SubscriptionsDbContext db) : IConsumptio
             .Where(x => x.Id == consumptionPointId)
             .Select(x => new ConsumptionPointInfo(
                 x.Id, x.UniqueCode, x.DistrictId, x.Neighborhood + ", " + x.AddressLine,
-                x.Status == ConsumptionPointStatus.Closed))
+                x.Status == ConsumptionPointStatus.Closed,
+                db.Subscriptions.Where(s => s.ConsumptionPointId == x.Id && s.Status != SubscriptionStatus.Terminated).Select(s => (Guid?)s.Id).FirstOrDefault(),
+                db.Subscriptions.Where(s => s.ConsumptionPointId == x.Id && s.Status != SubscriptionStatus.Terminated).Select(s => s.Status.ToString()).FirstOrDefault()))
             .FirstOrDefaultAsync(ct);
     }
 }

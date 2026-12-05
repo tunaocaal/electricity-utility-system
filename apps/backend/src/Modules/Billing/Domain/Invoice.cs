@@ -11,6 +11,13 @@ public enum InvoiceIntegrationStatus
     Failed      // denemeler bitti / kalıcı hata: manuel müdahale ("hatalı")
 }
 
+public enum PaymentStatus
+{
+    Unpaid,
+    PartiallyPaid,
+    Paid
+}
+
 public enum InvoiceStatus
 {
     Calculated,  // hesaplandı, onay bekliyor (henüz geçerli bir borç değil)
@@ -68,6 +75,22 @@ public sealed class Invoice
     // GİB'in verdiği belge referansı (ETTN benzeri); gönderildiyse dolu.
     public string? GibReference { get; private set; }
 
+    // Tahsilat.
+    public decimal PaidAmount { get; private set; }
+    public PaymentStatus PaymentStatus { get; private set; }
+    public DateTimeOffset? LastPaymentAt { get; private set; }
+
+    // Son ödeme tarihi geçince gönderilen kesme uyarısının anı (5.3: bekleme süresi buradan başlar).
+    public DateTimeOffset? DisconnectionWarningSentAt { get; private set; }
+
+    public decimal Remaining => Total - PaidAmount;
+
+    // Onaylı, tamamı ödenmemiş ve son ödeme tarihi geçmiş.
+    public bool IsOverdue(DateOnly today) => Status == InvoiceStatus.Approved && PaymentStatus != PaymentStatus.Paid && DueDate < today;
+
+    private readonly List<Payment> _payments = [];
+    public IReadOnlyList<Payment> Payments => _payments;
+
     private readonly List<InvoiceLine> _lines = [];
     public IReadOnlyList<InvoiceLine> Lines => _lines;
 
@@ -84,6 +107,7 @@ public sealed class Invoice
         decimal consumptionKwh,
         IReadOnlyCollection<Guid> readingIds,
         TariffRate tariff,
+        IReadOnlyList<ExtraCharge> charges,
         DateOnly issueDate,
         int dueDays,
         Guid createdByUserId,
@@ -93,7 +117,7 @@ public sealed class Invoice
         if (readingIds.Count == 0) throw new ArgumentException("An invoice needs at least one reading.", nameof(readingIds));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dueDays);
 
-        var calculated = InvoiceCalculator.Calculate(consumptionKwh, tariff);
+        var calculated = InvoiceCalculator.Calculate(consumptionKwh, tariff, charges);
 
         var invoice = new Invoice
         {
@@ -162,6 +186,29 @@ public sealed class Invoice
         if (IntegrationStatus == InvoiceIntegrationStatus.Failed) IntegrationStatus = InvoiceIntegrationStatus.Pending;
     }
 
+    // Tahsilat (kısmi olabilir). Fazla ödeme kabul edilmez: tutar en fazla kalan borç.
+    public Payment RecordPayment(decimal amount, PaymentChannel channel, string reference, DateTimeOffset paidAt, Guid? userId, DateTimeOffset now)
+    {
+        if (Status != InvoiceStatus.Approved)
+        {
+            throw new InvalidOperationException($"Only an approved invoice can be paid (status: {Status}).");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(amount, Remaining, nameof(amount));
+
+        var payment = Payment.Create(Id, amount, channel, reference, paidAt, userId, now);
+        _payments.Add(payment);
+
+        PaidAmount += amount;
+        PaymentStatus = PaidAmount >= Total ? PaymentStatus.Paid : PaymentStatus.PartiallyPaid;
+        LastPaymentAt = paidAt;
+
+        return payment;
+    }
+
+    public void MarkDisconnectionWarningSent(DateTimeOffset now) => DisconnectionWarningSentAt ??= now;
+
     // Dönüş: iptalden önce onaylı mıydı (okumaların "faturaya aktarıldı" işareti geri alınmalı mı).
     public bool Cancel(string reason, DateTimeOffset now)
     {
@@ -175,6 +222,12 @@ public sealed class Invoice
         ArgumentOutOfRangeException.ThrowIfGreaterThan(reason.Length, CancellationReasonMaxLength, nameof(reason));
 
         var wasApproved = Status == InvoiceStatus.Approved;
+
+        // Ödeme alınmış fatura iptal edilemez (önce iade / mahsup gerekir; o akış yok).
+        if (PaidAmount > 0)
+        {
+            throw new InvalidOperationException("A paid invoice cannot be cancelled.");
+        }
 
         Status = InvoiceStatus.Cancelled;
         CancelledAt = now;

@@ -66,6 +66,28 @@ internal sealed class MeterOperations(MetersDbContext db, TimeProvider clock) : 
             return await AddReading(newMeter, ReadingType.MeterChange, c.NewMeterInitialReading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
         }, ct);
 
+    public Task<MeterOperationResult> RecordDisconnectionAsync(DisconnectionCommand c, CancellationToken ct) =>
+        Run(c.WorkOrderId, async () =>
+        {
+            var meter = await db.Meters.FirstOrDefaultAsync(x => x.ConsumptionPointId == c.ConsumptionPointId, ct);
+            if (meter is null) return new(MeterOperationStatus.NoMeterAtPoint);
+
+            // Kesmede sayaç yeniden mühürlenir (müdahale edilirse kırılır).
+            meter.Reseal(c.SealNumber);
+
+            return await AddReading(meter, ReadingType.Disconnection, c.Reading, c.DoneAt, c.DoneByUserId, c.WorkOrderId, ct);
+        }, ct);
+
+    public async Task<MeterOperationResult> ResealAsync(Guid consumptionPointId, string sealNumber, CancellationToken ct)
+    {
+        var meter = await db.Meters.FirstOrDefaultAsync(x => x.ConsumptionPointId == consumptionPointId, ct);
+        if (meter is null) return new(MeterOperationStatus.NoMeterAtPoint);
+
+        meter.Reseal(sealNumber);
+        await db.SaveChangesAsync(ct);
+        return new(MeterOperationStatus.Done);
+    }
+
     // Ortak iskelet: idempotency kontrolü + transaction + hata olursa geri al.
     private async Task<MeterOperationResult> Run(Guid workOrderId, Func<Task<MeterOperationResult>> operation, CancellationToken ct)
     {

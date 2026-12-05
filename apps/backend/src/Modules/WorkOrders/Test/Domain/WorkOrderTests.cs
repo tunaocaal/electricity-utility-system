@@ -130,4 +130,37 @@ public class WorkOrderTests
         w.Cancel("Abone randevuyu iptal etti", Now);
         Assert.Equal(WorkOrderStatus.Cancelled, w.Status);
     }
+
+    [Fact]
+    public void Disconnection_needs_the_subscription_and_no_reason()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            WorkOrder.Create(WorkOrderType.Disconnection, Point, WorkOrderPriority.Normal, null, null, null, Creator, Now));
+        Assert.Throws<ArgumentException>(() =>
+            WorkOrder.Create(WorkOrderType.Disconnection, Point, WorkOrderPriority.Normal, WorkOrderReason.Other, "x", null, Creator, Now, Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public void Disconnection_result_needs_a_reading_and_a_seal()
+    {
+        var w = WorkOrder.Create(WorkOrderType.Disconnection, Point, WorkOrderPriority.High, null, null, null, Creator, Now, Guid.CreateVersion7());
+        w.Assign(Tech, Now);
+        w.Start(Tech, Now);
+
+        var errors = w.ValidateResult(new WorkOrderResult());
+
+        Assert.Contains(errors, e => e.Field == nameof(WorkOrderResult.FinalReading));
+        Assert.Contains(errors, e => e.Field == nameof(WorkOrderResult.SealNumber));
+        Assert.DoesNotContain(errors, e => e.Field == nameof(WorkOrderResult.NewMeterId));
+    }
+
+    [Fact]
+    public void Reconnection_result_needs_only_a_seal()
+    {
+        var w = WorkOrder.Create(WorkOrderType.Reconnection, Point, WorkOrderPriority.Urgent, null, null, null, Creator, Now, Guid.CreateVersion7());
+        w.Assign(Tech, Now);
+        w.Start(Tech, Now);
+
+        Assert.Equal([nameof(WorkOrderResult.SealNumber)], w.ValidateResult(new WorkOrderResult()).Select(e => e.Field));
+    }
 }

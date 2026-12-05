@@ -103,8 +103,19 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
         // Önce okumaların işaretini kaldır (sadece BU faturaya işaretli olanlar; idempotent), sonra iptal et.
         await meterReadings.UnmarkBilledAsync(invoice.Id, ct);
 
+        if (invoice.PaidAmount > 0)
+        {
+            return Conflict("A paid invoice cannot be cancelled.");
+        }
+
         var now = clock.GetUtcNow();
         invoice.Cancel(request.Reason, now);
+
+        // Faturaya eklenmiş hizmet bedelleri yeniden faturalanabilir olsun (aynı transaction).
+        foreach (var charge in await db.ServiceCharges.Where(x => x.BilledInvoiceId == invoice.Id).ToListAsync(ct))
+        {
+            charge.Unbill(invoice.Id);
+        }
 
         // FAT-REQ-04: gönderilmiş belge değiştirilemez; karşı tarafa iptal bildirimi kuyruğa girer.
         // Henüz gönderilmemiş mesajlar atlanır. Fatura iptaliyle aynı transaction.
@@ -123,6 +134,7 @@ public class InvoicesController(BillingDbContext db, IMeterReadings meterReading
         return query
             .Include(x => x.Lines)
             .Include(x => x.Readings)
+            .Include(x => x.Payments)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 }

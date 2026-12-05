@@ -9,6 +9,7 @@ public sealed record WorkOrderResponse(
     WorkOrderStatus Status,
     WorkOrderPriority Priority,
     Guid ConsumptionPointId,
+    Guid? SubscriptionId,
     WorkOrderReason? Reason,
     string? Description,
     DateOnly? PlannedDate,
@@ -27,7 +28,7 @@ public sealed record WorkOrderResponse(
     string? FailureReason)
 {
     public static WorkOrderResponse From(WorkOrder w) => new(
-        w.Id, w.Number, w.Type, w.Status, w.Priority, w.ConsumptionPointId, w.Reason, w.Description,
+        w.Id, w.Number, w.Type, w.Status, w.Priority, w.ConsumptionPointId, w.SubscriptionId, w.Reason, w.Description,
         w.PlannedDate, w.AssignedToUserId, w.CreatedAt, w.CreatedByUserId, w.AssignedAt, w.StartedAt,
         w.FinishedAt, w.NewMeterId, w.SealNumber, w.InitialReading, w.FinalReading, w.ReportNumber,
         w.ResultNote, w.FailureReason);

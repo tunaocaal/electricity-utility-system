@@ -1,4 +1,6 @@
+using Kcetas.Billing.Contracts;
 using Kcetas.Billing.Infrastructure.Integration;
+using Kcetas.Billing.Integration;
 using Kcetas.Billing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -25,6 +27,10 @@ public static class BillingModule
         mvc.Services.AddSingleton<IIntegrationClient>(sp => sp.GetRequiredService<MockIntegrationClient>());
         mvc.Services.AddScoped<OutboxDispatcher>();
         mvc.Services.AddHostedService<OutboxWorker>();
+
+        // Diğer modüllerin sorduğu / bildirdiği arayüzler (bkz. Contracts).
+        mvc.Services.AddScoped<IDebts, Debts>();
+        mvc.Services.AddScoped<IServiceCharges, ServiceCharges>();
 
         return mvc;
     }

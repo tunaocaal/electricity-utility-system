@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Auth.Contracts;
+using Kcetas.Billing.Contracts;
 using Kcetas.Meters.Contracts;
 using Kcetas.Subscriptions.Contracts;
 using Kcetas.WorkOrders.Domain;
@@ -21,10 +23,10 @@ public sealed record CreateWorkOrderRequest(
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Type == WorkOrderType.MeterInstallation && Reason is not null)
-            yield return new("An installation has no reason.", [nameof(Reason)]);
+        if (Type is { } type && !WorkOrder.NeedsReason(type) && Reason is not null)
+            yield return new($"A {type} has no reason.", [nameof(Reason)]);
 
-        if (Type is WorkOrderType.MeterReplacement or WorkOrderType.MeterRemoval && Reason is null)
+        if (Type is { } t && WorkOrder.NeedsReason(t) && Reason is null)
             yield return new("A reason is required for replacement and removal.", [nameof(Reason)]);
 
         if (Reason == WorkOrderReason.Other && string.IsNullOrWhiteSpace(Description))
@@ -41,6 +43,7 @@ public class CreateWorkOrderController(
     WorkOrdersDbContext db,
     IConsumptionPoints points,
     IMeterInstallations installations,
+    IDebts debts,
     TimeProvider clock) : ControllerBase
 {
     [HttpPost]
@@ -75,9 +78,46 @@ public class CreateWorkOrderController(
             return Conflict($"The consumption point already has a meter ({installed.SerialNumber}). Create a replacement instead.");
         }
 
-        if (type is WorkOrderType.MeterReplacement or WorkOrderType.MeterRemoval && installed is null)
+        if (type is not WorkOrderType.MeterInstallation && installed is null)
         {
             return Conflict("The consumption point has no installed meter.");
+        }
+
+        // Kesme / açma (gereksinim 5.3): sözleşme ve borç kuralları (Billing'e soru).
+        Guid? subscriptionId = null;
+
+        if (type == WorkOrderType.Disconnection)
+        {
+            if (point.OpenSubscriptionStatus != "Active")
+            {
+                return Conflict("Only an active subscription can be disconnected.");
+            }
+
+            // SAH-01: açık borç + kesme uyarısı + bekleme süresi.
+            var debt = await debts.GetAsync(point.OpenSubscriptionId!.Value, ct);
+            if (!debt.CanDisconnect)
+            {
+                return Conflict($"Disconnection is not allowed: {debt.Reason}");
+            }
+
+            subscriptionId = point.OpenSubscriptionId;
+        }
+
+        if (type == WorkOrderType.Reconnection)
+        {
+            if (point.OpenSubscriptionStatus != "Suspended")
+            {
+                return Conflict("Only a suspended (disconnected) subscription can be reconnected.");
+            }
+
+            // SAH-04: ödeme gelmeden borçtan dolayı açma iş emri oluşturulmaz.
+            var debt = await debts.GetAsync(point.OpenSubscriptionId!.Value, ct);
+            if (debt.OverdueAmount > 0)
+            {
+                return Conflict(string.Create(CultureInfo.InvariantCulture, $"The overdue debt ({debt.OverdueAmount:0.00}) must be paid before reconnection."));
+            }
+
+            subscriptionId = point.OpenSubscriptionId;
         }
 
         if (await db.WorkOrders.AnyAsync(x => x.ConsumptionPointId == pointId && x.Type == type
@@ -88,7 +128,7 @@ public class CreateWorkOrderController(
 
         var workOrder = WorkOrder.Create(
             type, pointId, request.Priority, request.Reason, request.Description, request.PlannedDate,
-            userId, clock.GetUtcNow());
+            userId, clock.GetUtcNow(), subscriptionId);
 
         db.WorkOrders.Add(workOrder);
 

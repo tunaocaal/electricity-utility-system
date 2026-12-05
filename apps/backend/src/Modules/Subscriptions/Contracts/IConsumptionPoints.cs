@@ -8,4 +8,7 @@ public interface IConsumptionPoints
 }
 
 // Dışarıya verilen özet. Durum enum'u Subscriptions'ın iç meselesi; dışarıya sadece gereken bilgi.
-public sealed record ConsumptionPointInfo(Guid Id, string UniqueCode, int DistrictId, string Address, bool IsClosed);
+// OpenSubscriptionId / OpenSubscriptionStatus: noktadaki açık (feshedilmemiş) sözleşme; yoksa null.
+public sealed record ConsumptionPointInfo(
+    Guid Id, string UniqueCode, int DistrictId, string Address, bool IsClosed,
+    Guid? OpenSubscriptionId = null, string? OpenSubscriptionStatus = null);

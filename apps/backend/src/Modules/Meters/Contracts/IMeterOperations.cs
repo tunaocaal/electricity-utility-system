@@ -15,7 +15,16 @@ public interface IMeterOperations
 
     // Değişim: eski sayacın son endeksi + sök, yeni sayacı tak + mühür + ilk endeks (ikisi de MeterChange).
     Task<MeterOperationResult> ReplaceAsync(ReplaceMeterCommand command, CancellationToken ct);
+
+    // Kesme: kesme anındaki endeks (Disconnection) + mühür (SAH-03).
+    Task<MeterOperationResult> RecordDisconnectionAsync(DisconnectionCommand command, CancellationToken ct);
+
+    // Açma: sayaca yeni mühür. Aynı mühürle tekrar çağrılabilir (doğası gereği idempotent).
+    Task<MeterOperationResult> ResealAsync(Guid consumptionPointId, string sealNumber, CancellationToken ct);
 }
+
+public sealed record DisconnectionCommand(
+    Guid WorkOrderId, Guid ConsumptionPointId, decimal Reading, string SealNumber, DateTimeOffset DoneAt, Guid DoneByUserId);
 
 public sealed record InstallMeterCommand(
     Guid WorkOrderId, Guid MeterId, Guid ConsumptionPointId, string SealNumber,

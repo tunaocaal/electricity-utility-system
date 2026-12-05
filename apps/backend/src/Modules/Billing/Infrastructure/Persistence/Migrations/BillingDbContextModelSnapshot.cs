@@ -65,6 +65,10 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
 
+                    b.Property<DateTimeOffset?>("DisconnectionWarningSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disconnection_warning_sent_at");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
@@ -84,6 +88,10 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("issue_date");
 
+                    b.Property<DateTimeOffset?>("LastPaymentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_payment_at");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -91,6 +99,17 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("number")
                         .HasDefaultValueSql("'KC' || to_char(current_date, 'YYYY') || lpad(nextval('billing.invoice_number_seq')::text, 7, '0')");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("paid_amount");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("payment_status");
 
                     b.Property<DateTimeOffset>("PeriodEndAt")
                         .HasColumnType("timestamp with time zone")
@@ -166,6 +185,8 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                     b.HasIndex("TariffRateId");
 
                     b.HasIndex("SubscriptionId", "PeriodEndAt");
+
+                    b.HasIndex("Status", "PaymentStatus", "DueDate");
 
                     b.ToTable("invoices", "billing", t =>
                         {
@@ -330,6 +351,107 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                     b.ToTable("integration_outbox", "billing");
                 });
 
+            modelBuilder.Entity("Kcetas.Billing.Domain.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("channel");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<DateTimeOffset>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("Channel", "Reference")
+                        .IsUnique();
+
+                    b.ToTable("payments", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kcetas.Billing.Domain.ServiceCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("BilledInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("billed_invoice_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("SourceWorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_work_order_id");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceWorkOrderId")
+                        .IsUnique();
+
+                    b.HasIndex("SubscriptionId", "BilledInvoiceId");
+
+                    b.ToTable("service_charges", "billing");
+                });
+
             modelBuilder.Entity("Kcetas.Billing.Domain.TariffRate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -480,9 +602,20 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Kcetas.Billing.Domain.Payment", b =>
+                {
+                    b.HasOne("Kcetas.Billing.Domain.Invoice", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Kcetas.Billing.Domain.Invoice", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Payments");
 
                     b.Navigation("Readings");
                 });

@@ -136,6 +136,7 @@ public class SubscriptionsDbContext(DbContextOptions<SubscriptionsDbContext> opt
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
             entity.Property(x => x.TerminatedAt).HasColumnName("terminated_at");
+            entity.Property(x => x.SuspendedAt).HasColumnName("suspended_at");
 
             entity.HasIndex(x => x.Number).IsUnique();
 

@@ -125,11 +125,24 @@ public class CreateInvoiceController(
             subscription.SubscriptionId, subscription.Number, subscription.SubscriberId, subscription.SubscriberName,
             subscription.ConsumptionPointId, subscription.UniqueCode, subscription.SubscriberIsCorporate);
 
+        // Faturalanmamış hizmet bedelleri (örn. kesme-bağlama bedeli) bu faturaya ayrı kalem olarak girer.
+        var charges = await db.ServiceCharges
+            .Where(x => x.SubscriptionId == subscriptionId && x.BilledInvoiceId == null)
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync(ct);
+
         var invoice = Invoice.Create(
             subject, periodStart, periodEnd, consumption, valid.Select(r => r.ReadingId).ToList(), tariff,
+            charges.Select(c => new ExtraCharge(c.Id, c.Description, c.Amount)).ToList(),
             DateOnly.FromDateTime(now.UtcDateTime), BillingRules.DueDays, userId, now);
 
         db.Invoices.Add(invoice);
+
+        // Aynı DbContext: bedellerin "faturalandı" işareti faturayla aynı transaction'da.
+        foreach (var charge in charges)
+        {
+            charge.MarkBilled(invoice.Id);
+        }
 
         try
         {

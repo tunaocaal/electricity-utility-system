@@ -12,6 +12,8 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
     public DbSet<TariffRate> TariffRates => Set<TariffRate>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<ServiceCharge> ServiceCharges => Set<ServiceCharge>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -62,6 +64,11 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.Property(x => x.SubscriberIsCorporate).HasColumnName("subscriber_is_corporate");
             entity.Property(x => x.IntegrationStatus).HasColumnName("integration_status").HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.GibReference).HasColumnName("gib_reference").HasMaxLength(50);
+            entity.Property(x => x.PaidAmount).HasColumnName("paid_amount").HasPrecision(14, 2);
+            entity.Property(x => x.PaymentStatus).HasColumnName("payment_status").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.LastPaymentAt).HasColumnName("last_payment_at");
+            entity.Property(x => x.DisconnectionWarningSentAt).HasColumnName("disconnection_warning_sent_at");
+            entity.Ignore(x => x.Remaining);
             entity.Property(x => x.ConsumptionPointId).HasColumnName("consumption_point_id");
             entity.Property(x => x.UniqueCode).HasColumnName("unique_code").HasMaxLength(20);
             entity.Property(x => x.PeriodStartAt).HasColumnName("period_start_at");
@@ -98,6 +105,11 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.HasMany(x => x.Readings).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
             entity.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
             entity.Navigation(x => x.Readings).UsePropertyAccessMode(PropertyAccessMode.Field);
+            entity.HasMany(x => x.Payments).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.Navigation(x => x.Payments).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            // Gecikme taraması: onaylı + ödenmemiş + son ödeme tarihi.
+            entity.HasIndex(x => new { x.Status, x.PaymentStatus, x.DueDate });
         });
 
         modelBuilder.Entity<InvoiceLine>(entity =>
@@ -158,6 +170,42 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
             entity.HasIndex(x => x.InvoiceId);
 
             entity.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.ToTable("payments", t => t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0"));
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            entity.Property(x => x.Amount).HasColumnName("amount").HasPrecision(14, 2);
+            entity.Property(x => x.Channel).HasColumnName("channel").HasConversion<string>().HasMaxLength(20);
+            entity.Property(x => x.Reference).HasColumnName("reference").HasMaxLength(Payment.ReferenceMaxLength);
+            entity.Property(x => x.PaidAt).HasColumnName("paid_at");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
+
+            // Aynı banka işlemi iki kez kaydedilmesin (tahsilat dosyası iki kez yüklense de).
+            entity.HasIndex(x => new { x.Channel, x.Reference }).IsUnique();
+        });
+
+        modelBuilder.Entity<ServiceCharge>(entity =>
+        {
+            entity.ToTable("service_charges");
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.SubscriptionId).HasColumnName("subscription_id");
+            entity.Property(x => x.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(30);
+            entity.Property(x => x.Description).HasColumnName("description").HasMaxLength(100);
+            entity.Property(x => x.Amount).HasColumnName("amount").HasPrecision(14, 2);
+            entity.Property(x => x.SourceWorkOrderId).HasColumnName("source_work_order_id");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.BilledInvoiceId).HasColumnName("billed_invoice_id");
+
+            entity.HasIndex(x => x.SourceWorkOrderId).IsUnique();
+            entity.HasIndex(x => new { x.SubscriptionId, x.BilledInvoiceId });
         });
     }
 }

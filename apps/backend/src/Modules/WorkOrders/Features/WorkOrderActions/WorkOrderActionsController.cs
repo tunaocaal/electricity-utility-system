@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Kcetas.Auth.Contracts;
+using Kcetas.Billing.Contracts;
+using Kcetas.Subscriptions.Contracts;
 using Kcetas.Meters.Contracts;
 using Kcetas.WorkOrders.Domain;
 using Kcetas.WorkOrders.Infrastructure.Persistence;
@@ -37,6 +39,8 @@ public class WorkOrderActionsController(
     WorkOrdersDbContext db,
     IUsers users,
     IMeterOperations meters,
+    ISubscriptionPower power,
+    IServiceCharges charges,
     TimeProvider clock) : ControllerBase
 {
     [HttpPost("assign")]
@@ -139,8 +143,37 @@ public class WorkOrderActionsController(
                 w.Id, w.ConsumptionPointId, r.FinalReading!.Value, r.NewMeterId!.Value, r.SealNumber!,
                 r.InitialReading!.Value, now, userId), ct),
 
+            WorkOrderType.Disconnection => Disconnect(w, r, userId, now, ct),
+
+            WorkOrderType.Reconnection => Reconnect(w, r, ct),
+
             _ => throw new InvalidOperationException($"Unknown work order type {w.Type}.")
         };
+
+    // Kesme: kesme endeksi + mühür (Meters) -> sözleşme askıya (Subscriptions). Her adım idempotent;
+    // biri patlarsa iş emri "sahada" kalır, tekrar "tamamla" demek güvenli.
+    private async Task<MeterOperationResult> Disconnect(WorkOrder w, WorkOrderResult r, Guid userId, DateTimeOffset now, CancellationToken ct)
+    {
+        var reading = await meters.RecordDisconnectionAsync(
+            new DisconnectionCommand(w.Id, w.ConsumptionPointId, r.FinalReading!.Value, r.SealNumber!, now, userId), ct);
+
+        if (!reading.Succeeded) return reading;
+
+        await power.SuspendAsync(w.SubscriptionId!.Value, ct);
+        return reading;
+    }
+
+    // Açma: mühür (Meters) -> sözleşme aktif (Subscriptions) -> kesme-bağlama bedeli (Billing, SAH-06).
+    private async Task<MeterOperationResult> Reconnect(WorkOrder w, WorkOrderResult r, CancellationToken ct)
+    {
+        var seal = await meters.ResealAsync(w.ConsumptionPointId, r.SealNumber!, ct);
+        if (!seal.Succeeded) return seal;
+
+        await power.ResumeAsync(w.SubscriptionId!.Value, ct);
+        await charges.AddReconnectionFeeAsync(w.SubscriptionId!.Value, w.Id, ct);
+
+        return seal;
+    }
 
     private IActionResult ValidationProblemFor(string field, string error)
     {

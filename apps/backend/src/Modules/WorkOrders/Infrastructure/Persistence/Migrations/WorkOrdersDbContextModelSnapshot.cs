@@ -126,6 +126,10 @@ namespace Kcetas.WorkOrders.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("SubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subscription_id");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(30)
