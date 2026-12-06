@@ -2,7 +2,7 @@ using Kcetas.Locations.Domain;
 
 namespace Kcetas.Locations.Infrastructure.Persistence.Seed;
 
-// KCETAŞ's service area is Kayseri: for now only the 16 districts of Kayseri. Id = plate
+// The service area is Kayseri: for now only the 16 districts of Kayseri. Id = plate
 // code * 100 + sequence (3801, 3802...): fixed, readable and never clashes across
 // provinces. Districts of another province are added here the same way (5801... for
 // Sivas).

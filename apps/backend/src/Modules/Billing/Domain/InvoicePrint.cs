@@ -84,6 +84,8 @@ public sealed class InvoicePrint
 
         void Line(string text = "") => sb.AppendLine(text.Length > width ? text[..width] : text);
         // Right-aligned value; if both parts do not fit, the value moves to the next line (no negative width for PadLeft).
+        string Center(string text) => text.PadLeft((width + text.Length) / 2);
+
         void Pair(string left, string? right)
         {
             right ??= "-";
@@ -92,8 +94,8 @@ public sealed class InvoicePrint
         }
 
         Line(new string('=', width));
-        Line("KCETAS ELEKTRIK".PadLeft((width + 15) / 2));
-        Line("ODEME BILDIRIMI".PadLeft((width + 15) / 2));
+        Line(Center("KCETAS (DEMO)"));
+        Line(Center("ODEME BILDIRIMI"));
         Line(new string('=', width));
         Pair("Fatura No:", i.Number);
         Pair("Tekil Kod:", i.UniqueCode);
