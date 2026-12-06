@@ -171,3 +171,10 @@ dotnet ef migrations add <Name> --project ../Modules/<Module> --context <Module>
 - [ ] Contract versioning
 - [ ] Real PDF output for invoices and contracts
 - [ ] Import/export with external systems
+
+## License
+
+Copyright (c) 2026 tunaaocal. **All rights reserved.**
+
+This repository is public for viewing and portfolio purposes only. It is **not open source**: no permission is
+granted to use, copy, modify or distribute the code. See [LICENSE](LICENSE).
