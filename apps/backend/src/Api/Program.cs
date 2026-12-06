@@ -85,17 +85,28 @@ builder.Services.AddOpenApi(options =>
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
             BearerFormat = "JWT",
-            Description = "POST /auth/login cevabındaki accessToken."
+            Description = "The accessToken from the POST /auth/login response."
         };
 
         document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] }];
 
+        // One tag per module, matching the operation tags set below (the generator adds one per controller).
+        document.Tags = new HashSet<OpenApiTag>(
+            (document.Paths ?? new OpenApiPaths()).Values
+                .SelectMany(path => path.Operations?.Values.AsEnumerable() ?? [])
+                .SelectMany(operation => operation.Tags ?? new HashSet<OpenApiTagReference>())
+                .Select(tag => tag.Name)
+                .Where(name => name is not null)
+                .Distinct()
+                .Order()
+                .Select(name => new OpenApiTag { Name = name }));
+
         document.Info = new OpenApiInfo
         {
-            Title = "Kcetas Abone Yönetim API",
+            Title = "Kcetas Subscriber Management API",
             Version = "v1",
-            Description = "Abone, tüketim noktası, sözleşme, sayaç, endeks, iş emri, fatura, tahsilat ve entegrasyon. " +
-                          "Tarifeler simülasyon, dış sistemler mock. Hatalar RFC 9457 ProblemDetails biçiminde döner."
+            Description = "Subscribers, consumption points, contracts, meters, readings, work orders, invoices, payments and integrations. " +
+                          "Tariffs are simulation values and external systems are mocks. Errors are returned as RFC 9457 ProblemDetails."
         };
 
         return Task.CompletedTask;
@@ -116,9 +127,32 @@ builder.Services.AddOpenApi(options =>
         Add("403", "Not allowed for your role.");
         Add("429", "Too many requests (auth endpoints).");
 
+        // Group operations by module (Kcetas.<Module>.Features...) instead of one group per controller.
+        if (context.Description.ActionDescriptor is Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor action
+            && action.ControllerTypeInfo.Namespace?.Split('.') is [_, var module, ..])
+        {
+            operation.Tags = new HashSet<OpenApiTagReference> { new(module, context.Document) };
+        }
+
         return Task.CompletedTask;
     });
 });
+
+// GET /health: liveness + database reachability, for Docker / load balancer health checks.
+builder.Services.AddHealthChecks()
+    .AddCheck("database", () =>
+    {
+        try
+        {
+            using var connection = new Npgsql.NpgsqlConnection(connectionString);
+            connection.Open();
+            return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy();
+        }
+        catch (Exception e)
+        {
+            return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("Database unreachable.", e);
+        }
+    });
 
 var app = builder.Build();
 
@@ -165,6 +199,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health").DisableRateLimiting();
 
 app.Run();
 

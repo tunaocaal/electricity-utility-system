@@ -18,7 +18,7 @@ internal sealed class WorkOrderRequests(WorkOrdersDbContext db, IMeterInstallati
         if (await installations.FindInstalledAtAsync(consumptionPointId, ct) is null) return null;
 
         var workOrder = WorkOrder.Create(WorkOrderType.FinalReading, consumptionPointId, WorkOrderPriority.High, null,
-            "Sözleşme feshedildi: son okuma (ABN-06).", null, requestedByUserId, clock.GetUtcNow(), subscriptionId);
+            "Contract terminated: final reading (ABN-06).", null, requestedByUserId, clock.GetUtcNow(), subscriptionId);
 
         db.WorkOrders.Add(workOrder);
 
