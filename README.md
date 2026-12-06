@@ -174,7 +174,7 @@ dotnet ef migrations add <Name> --project ../Modules/<Module> --context <Module>
 
 ## License
 
-Copyright (c) 2026 tunaaocal. **All rights reserved.**
+Copyright (c) 2026 tunaocaal. **All rights reserved.**
 
 This repository is public for viewing and portfolio purposes only. It is **not open source**: no permission is
 granted to use, copy, modify or distribute the code. See [LICENSE](LICENSE).
