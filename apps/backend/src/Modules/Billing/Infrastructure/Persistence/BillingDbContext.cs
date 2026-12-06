@@ -112,6 +112,16 @@ public class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbCo
 
             // Overdue scan: approved + unpaid + due date.
             entity.HasIndex(x => new { x.Status, x.PaymentStatus, x.DueDate });
+
+            // Only the unpaid approved invoices: a small index that stays small as paid invoices pile up.
+            // Used by the overdue check, debt status and the disconnection candidates report
+            // ("payment_status <> 'Paid'" cannot use the index above efficiently).
+            entity.HasIndex(x => new { x.DueDate, x.SubscriptionId })
+                .HasDatabaseName("ix_invoices_unpaid_due_date")
+                .HasFilter("status = 'Approved' AND payment_status <> 'Paid'");
+
+            // Period reports (GET /reports/billing): without it a one-month report reads the whole table.
+            entity.HasIndex(x => x.IssueDate);
         });
 
         modelBuilder.Entity<InvoiceLine>(entity =>

@@ -174,6 +174,8 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IssueDate");
+
                     b.HasIndex("Number")
                         .IsUnique();
 
@@ -183,6 +185,10 @@ namespace Kcetas.Billing.Infrastructure.Persistence.Migrations
                         .HasFilter("status = 'Calculated'");
 
                     b.HasIndex("TariffRateId");
+
+                    b.HasIndex("DueDate", "SubscriptionId")
+                        .HasDatabaseName("ix_invoices_unpaid_due_date")
+                        .HasFilter("status = 'Approved' AND payment_status <> 'Paid'");
 
                     b.HasIndex("SubscriptionId", "PeriodEndAt");
 

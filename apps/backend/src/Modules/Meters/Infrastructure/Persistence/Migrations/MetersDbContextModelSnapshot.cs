@@ -218,6 +218,8 @@ namespace Kcetas.Meters.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_meter_readings_one_pending_per_meter")
                         .HasFilter("status = 'PendingReview'");
 
+                    b.HasIndex("ReadAt");
+
                     b.HasIndex("WorkOrderId")
                         .HasFilter("work_order_id IS NOT NULL");
 

@@ -96,6 +96,9 @@ public class MetersDbContext(DbContextOptions<MetersDbContext> options) : DbCont
             // Billing will ask for "the readings of this point in this period".
             entity.HasIndex(x => new { x.ConsumptionPointId, x.ReadAt });
 
+            // Period report (GET /reports/readings): without it a one-month report reads the whole table.
+            entity.HasIndex(x => x.ReadAt);
+
             // Computed value, no column.
             entity.Ignore(x => x.IsValidBase);
 
