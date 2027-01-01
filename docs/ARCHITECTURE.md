@@ -292,7 +292,7 @@ sequenceDiagram
 
 ## Performance
 
-Measured with the demo generator's 25,000 subscribers (~2.2 million rows): list, search and report endpoints
+Measured with the demo generator's 25,000 subscribers (~2 million rows): list, search and report endpoints
 respond in 3–130 ms.
 
 - Every list filter has an index; reports filter by indexed dates (`issue_date`, `read_at`).

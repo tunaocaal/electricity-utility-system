@@ -217,7 +217,7 @@ integration retry limit, mandatory field photos, complaint response days.
 - Target: list and report endpoints under 200 ms with ~2 million rows (measured: 3–130 ms).
 - Indexes for every list filter, period reports and the overdue scan; trigram index for name search;
   keyset pagination for invoices.
-- A demo data generator loads 25,000 subscribers (~2.2 million rows) in about 20 seconds.
+- A demo data generator loads 25,000 subscribers (~2 million rows) in about 20 seconds.
 
 ### Operability
 
