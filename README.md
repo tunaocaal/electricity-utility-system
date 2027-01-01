@@ -88,6 +88,16 @@ The modules are organized the same way inside:
 
 Audit and Complaints have no `Contracts/` or `Integration/`, because no other module uses them. The [architecture guide](docs/ARCHITECTURE.md) explains the details.
 
+## The shared development server
+
+During the internship, the whole team worked against one shared server, so the web and mobile apps all used the same API and the same database. I set up and managed this server:
+
+- **Docker Compose** ran PostgreSQL, pgAdmin and the backend together.
+- **A GitHub deploy key** gave the server its own access to the code, without using anyone's personal account.
+- **The network was limited.** The team could reach the API and pgAdmin, but the database port was closed to other computers.
+
+This project also runs with Docker Compose, but only on your own computer.
+
 ## Run it
 
 You need [Docker](https://www.docker.com/).
@@ -95,6 +105,16 @@ You need [Docker](https://www.docker.com/).
 1. Copy `.env.example` to `.env`. Fill in the database, pgAdmin and admin logins, and a `JWT_SECRET` of at least 32 characters.
 2. Run `docker compose up -d`.
 3. Open http://localhost:8080/scalar to see and try all 81 endpoints. Sign in with `POST /auth/login` and your admin login.
+
+Docker Compose starts three services:
+
+| Service | What it is | Address |
+|---|---|---|
+| `db` | PostgreSQL 18, the database | `localhost:5432` |
+| `pgadmin` | pgAdmin 4, to look at the database in a browser | http://localhost:5050 |
+| `api` | The .NET 10 backend | http://localhost:8080 |
+
+Before the backend starts, a fourth container called `migrate` creates the tables and then stops. All three services can only be reached from your own computer. To connect from pgAdmin, use `db` as the host name.
 
 To fill it with 2 million rows of demo data, which takes about 20 seconds, you also need the [.NET 10 SDK](https://dotnet.microsoft.com/download):
 
